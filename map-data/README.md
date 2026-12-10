@@ -15,7 +15,7 @@ MapDataset の座標データは、原本、正規化ソース、配布生成物
 
 - **2026-12-11（JST）**: 正式構内地図 v2.0.0（115 Features：建物 14・正式入口 13・屋内ノード 13・屋外ノード 35・歩行辺 39・正門 `campus_lm_002`。sha256 `f3e9de0d1d6d04fa3972b2597c92ecd50eecdbad0164520c1c4e45763978b147`）と、Spot 15 件（14 棟と正門。種別はすべて `facility`、U-2 の説明文は 10 棟、`ab`・`aptr`・`hgr_a`・`hgr_b` と正門は `null`）を NexusStudio から1つの Release で公開した。参加者 bundle は版 3（schema 2.1.0、61,718 バイト）。公開判定の阻止は 0 件、警告は `bundle_grew` と説明文の `spot_description_pending_supply`（#49 はクローズ済み）だけ。公開後のスモーク確認（Feature 数、`campus_e_025` の階段・`not_accessible`、正門の到達ノード、U-2 の一致）はすべて合格。
 - 公開判定に使った承認済み設定（キャンパスの範囲・出発ノード `campus_n_001`）は m0o9l0v3/NexusStudio#60、座標変換なしのフロアの規則は m0o9l0v3/NexusStudio#61、本番 Studio への設定の受け渡しは m0o9l0v3/NexusInfra#33。
-- 現地での受入（#33・#79）と、国土地理院への成果品の提出（承認番号 `R 8JHs 652` の条件(2)）は未了。
+- 現地での受入（#33・#79）と、国土地理院への成果品の提出（承認番号 `R 8JHs 652` の条件(2)）は未了。条件(2) の提出物とメールの下書きは 2026-12-11 に用意した（手順と判断は [K-3](../docs/decisions/E1-4-r4-k3-gsi-procedure.md) §0.2）。
 
 ## 入口座標
 

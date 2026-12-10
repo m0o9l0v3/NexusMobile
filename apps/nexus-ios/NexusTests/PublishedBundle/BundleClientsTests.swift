@@ -92,6 +92,20 @@ final class BundleClientsTests: XCTestCase {
         XCTAssertEqual(detail.summary.locationText, "2F")
     }
 
+    /// 建物そのもの・座標のある目印の地点は、建物・階が無くても「場所は未提供」と言わない（#265）。
+    func testSpotsPlacedOnMapAreNotReportedAsLocationUnavailable() async throws {
+        let client = mapClient(try snapshot())
+        for (id, label) in [("mb", "教室棟"), ("campus_lm_001", "航空神社、施設")] {
+            guard case .fresh(let detail) = try await client.spotDetail(.init(rawValue: id)) else {
+                return XCTFail("地点詳細が必要: \(id)")
+            }
+            XCTAssertTrue(detail.summary.hasMapPlacement, id)
+            XCTAssertFalse(detail.summary.isLocationUnavailable, id)
+            XCTAssertEqual(detail.summary.locationText, "", id)
+            XCTAssertEqual(detail.summary.accessibilityLabelText, label)
+        }
+    }
+
     func testUnknownKindIsShownWithoutKind() async throws {
         var spots = BundleFixtures.validSpots()
         spots[0]["kind"] = "restroom"
