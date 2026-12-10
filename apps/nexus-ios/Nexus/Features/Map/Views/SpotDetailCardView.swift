@@ -110,19 +110,22 @@ struct SpotDetailCardView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: NexusTheme.spacing12) {
-            HStack(spacing: NexusTheme.spacing8) {
-                Image(systemName: "mappin.and.ellipse")
-                    .font(.body)
-                    .frame(minWidth: 24, minHeight: 24)
-                    .accessibilityHidden(true)
+            // 建物そのものや目印の地点は、地図のピンと建物の強調が場所を示すので行を出さない（#265）。
+            if let locationText {
+                HStack(spacing: NexusTheme.spacing8) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.body)
+                        .frame(minWidth: 24, minHeight: 24)
+                        .accessibilityHidden(true)
 
-                Text(locationText)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+                    Text(locationText)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("場所、\(locationText)")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("場所、\(locationText)")
 
             if let event = presentation.event {
                 SpotEventSectionView(section: event, onRequestRoute: onRequestVenueRoute)
@@ -171,8 +174,11 @@ struct SpotDetailCardView: View {
         .buttonStyle(.borderless)
     }
 
-    private var locationText: String {
+    /// 場所の行の文。建物・階があればそれ、地図上の位置も無ければ「場所は未提供」、
+    /// 地点そのものが地図上にあるときは nil（行を出さない）。
+    private var locationText: String? {
         let text = summary.locationText
-        return text.isEmpty ? "場所は未提供" : text
+        if !text.isEmpty { return text }
+        return summary.isLocationUnavailable ? "場所は未提供" : nil
     }
 }

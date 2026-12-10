@@ -63,7 +63,7 @@ struct ManualRouteOriginSheetView: View {
             heading("目的地")
             if let destination {
                 SpotSummaryLabelView(summary: destination, titleFont: .headline)
-                if destination.locationText.isEmpty {
+                if destination.isLocationUnavailable {
                     // 共通ラベルは未提供の場所もすでに読み上げる。
                     Text("場所は未提供").font(.footnote).foregroundStyle(.secondary)
                         .accessibilityHidden(true)
