@@ -18,7 +18,7 @@
 | コンテンツ配信権 | はい（第三者のコンテンツを含み、必要な権利を保有） | 国土地理院の基盤地図情報・学校公式案内を利用 |
 | 年齢制限指定 | 4+ | アカウント機能・UGC・広告・アプリ内ブラウザなし（外部リンクは明示操作で OS 標準ブラウザへ遷移） |
 | バージョンリリース | 手動リリース | 審査通過後、確認のうえ手動で公開する |
-| バージョン／ビルド番号 | `1.0`（ビルド番号は `3` まで使用済み） | アップロードごとにビルド番号を増やす。次は `4` 以降。Organizer の「Manage Version and Build Number」はオフにし、番号は Archive の前に明示する（[`ios-release.md`](ios-release.md) 4.2 の 3）。リポジトリの `CURRENT_PROJECT_VERSION` は `1` のまま |
+| バージョン／ビルド番号 | `1.0`（ビルド番号は `4` まで使用済み） | アップロードごとにビルド番号を増やす。次は `5` 以降。Organizer の「Manage Version and Build Number」はオフにし、番号は Archive の前に明示する（[`ios-release.md`](ios-release.md) 4.2 の 3）。リポジトリの `CURRENT_PROJECT_VERSION` は `1` のまま |
 
 ---
 
