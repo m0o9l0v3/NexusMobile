@@ -31,7 +31,7 @@ App Store Connect にアプリを登録した後は Bundle ID を変えられな
 - Release は `Local.xcconfig` を読まないので、手元の接続先が TestFlight の版に混ざらない。
 - `Signing.xcconfig` に Bundle ID や接続先を書かない（Release にも効いてしまう）。
 - xcconfig は `//` から行末をコメントとして扱うため、URL は `https:/$()/api.nexus-app.jp` のように `//` を分けて書く。
-- CI（`ios-release-config`）は Release を署名なしでビルドし、生成された Info.plist の `NexusAPIBaseURL` が `https://api.nexus-app.jp`、`CFBundleIdentifier` が `jp.nexus-app.mobile` であることを確かめる（M1-3）。
+- Release を署名なしでビルドし、生成された Info.plist の `NexusAPIBaseURL` が `https://api.nexus-app.jp`、`CFBundleIdentifier` が `jp.nexus-app.mobile` であることを手元で確かめる（M1-3。GitHub の CI では 2026-12-11 から行わない。手順は [`ios-ci.md`](ios-ci.md#release-の検査)）。
 
 ## 3. 初めての実機ビルド（Debug）
 
