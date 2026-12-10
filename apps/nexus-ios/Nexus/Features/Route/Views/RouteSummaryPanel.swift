@@ -12,8 +12,10 @@ struct RouteSummaryPanel<Full: View>: View {
     /// 開いたカードを置ける高さの上限。カードはこの範囲で自然な高さ（長ければ中でスクロール）になる。
     let maximumFullHeight: CGFloat?
     let setCollapsed: (Bool) -> Void
-    /// 引き始め・引き終わりを伝える。Map タブは引いている間、地図の余白を変えない（地図が一緒に動かないように）。
-    var onDraggingChanged: (Bool) -> Void = { _ in }
+    /// 落ち着いた状態（開いている／畳んでいる）の面の高さを伝える。引いている途中の高さは伝えない。
+    /// Map タブは地図の下の余白をこの値で決める。引いている途中の高さで余白を変えると、地図がカメラを
+    /// 動かし直して下の方の地図が描かれず、黒く（ライトでは白く）抜けるため（#269）。
+    var onSettledHeightChange: (CGFloat) -> Void = { _ in }
     /// 案内を続けたまま通常の地図に戻る（#269）。帯に「地図に戻る」ボタンを出す。
     var onMinimize: (() -> Void)? = nil
     /// 開いたカード。見出しを引く操作は `RouteSummaryPanelDrag` で受け取る。
@@ -56,10 +58,18 @@ struct RouteSummaryPanel<Full: View>: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: NexusTheme.mapCardCornerRadius, style: .continuous))
         .nexusGlassCard()
-        .onChange(of: dragTranslation != nil) { _, isDragging in onDraggingChanged(isDragging) }
+        .onChange(of: settledHeight, initial: true) { _, height in
+            if let height { onSettledHeightChange(height) }
+        }
     }
 
     // MARK: - 高さと開き具合
+
+    /// 引いていないときの面の高さ。測る前は nil。
+    private var settledHeight: CGFloat? {
+        if isCollapsed { return compactHeight }
+        return fullHeight > 0 ? fullHeight : nil
+    }
 
     /// 面の高さ。引いている間は上端を指に合わせ、範囲の外ではゴムのように弱める。
     private var visibleHeight: CGFloat? {

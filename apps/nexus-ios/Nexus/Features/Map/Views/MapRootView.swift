@@ -15,8 +15,6 @@ struct MapRootView: View {
     @State private var summaryHeight: CGFloat = 0
     /// 地図に触ったときに経路の要約を1行の帯に畳む（#269）。新しい経路になると開き直す。
     @State private var isRouteSummaryCollapsed = false
-    /// 経路の要約を指で引いている間は true。地図の下の余白を変えず、地図が指と一緒に動かないようにする（#269）。
-    @State private var isDraggingRouteSummary = false
     /// 経路を案内している間はタブバーを隠し、地図と経路のカードに画面を使う（#269、Apple の「マップ」の案内中にならう）。
     /// 案内を終えると戻す。出し入れはアニメーションで行う。
     @State private var hidesTabBar = false
@@ -106,8 +104,10 @@ struct MapRootView: View {
                 detailContent
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         // 地図の余白もカードと同じばねで動かし、地図が跳ばないようにする（#269）。
-                        guard !isDraggingRouteSummary else { return }
-                        withAnimation(reduceMotion ? nil : NexusTheme.panelSpring) { summaryHeight = height }
+                        // 案内の画面の経路パネルは、落ち着いた高さを `onSettledHeightChange` で受け取る。
+                        // 引いている途中の高さで余白を変えると、地図が動いて下が黒く抜けるため（#269）。
+                        guard !(showsGuidanceScreen && store.detailState == .none) else { return }
+                        setMapBottomInset(height)
                     }
                     .accessibilitySortPriority(80)
                     .transition(.opacity)
@@ -259,7 +259,7 @@ struct MapRootView: View {
                     isCollapsed: isRouteSummaryCollapsed,
                     maximumFullHeight: maximumSummaryHeight,
                     setCollapsed: { isRouteSummaryCollapsed = $0 },
-                    onDraggingChanged: { isDraggingRouteSummary = $0 },
+                    onSettledHeightChange: { height in setMapBottomInset(height) },
                     onMinimize: minimizeGuidance
                 ) { drag in
                     let summary = RouteSummaryCardView(
@@ -419,6 +419,15 @@ struct MapRootView: View {
         if showsGuidanceScreen, store.detailState == .none, !isRouteSummaryCollapsed {
             isRouteSummaryCollapsed = true
         }
+    }
+
+    /// 地図の下の余白（カードの高さ）を変える。アニメーションを付けない（#269）。
+    /// 余白をアニメーションで変えると、MapKit の地図が途中の大きさを経て下の方が描かれず、
+    /// 黒く（ライトでは白く）抜ける。カードの動きはカード側のばねで見せ、地図は一度で合わせる。
+    private func setMapBottomInset(_ height: CGFloat) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { summaryHeight = height }
     }
 
     /// 案内を続けたまま通常の地図に戻る（#269）。
