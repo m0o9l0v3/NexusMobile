@@ -76,7 +76,7 @@ struct MapKitMapSurfaceView: View {
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             // 折り返しやステップの展開で地図に使える高さが変わったら、両端を収め直す。
-            if context.activeRoute != nil, context.focusedSpotID == nil { fitRoute() }
+            if emphasizesRoute, context.focusedSpotID == nil { fitRoute() }
         }
         // AX では大きくなる目的地ラベルの分もカメラの上側に確保する。
         .safeAreaPadding(.top, emphasizesRouteMarkers ? markerLabelClearance : 0)
@@ -239,6 +239,11 @@ struct MapKitMapSurfaceView: View {
     }
 
     /// 大きな文字で案内中は始終点のラベルを優先する。地点ピンの操作と読み上げ名は保持する。
+    /// 案内の画面を出している（経路を案内中で、通常の地図に戻していない）。ほかのピンを隠し建物名を薄くする（#269）。
+    private var emphasizesRoute: Bool {
+        context.activeRoute != nil && !context.isRouteMinimized
+    }
+
     private var emphasizesRouteMarkers: Bool {
         typeSize.isAccessibilitySize && context.activeRoute != nil && context.focusedSpotID == nil
     }
@@ -356,7 +361,7 @@ struct MapKitMapSurfaceView: View {
         let level = zoomLevel
         return content.pins.filter {
             CampusMapZoomPolicy.showsPin($0, at: level, focusedSpotID: context.focusedSpotID,
-                                         isRouteActive: context.activeRoute != nil)
+                                         isRouteActive: emphasizesRoute)
         }
     }
 
@@ -375,7 +380,7 @@ struct MapKitMapSurfaceView: View {
     /// 経路を表示している間は薄くして、経路の線と始終点を目立たせる。
     @ViewBuilder
     private func buildingLabel(_ name: String, spotID: CanonicalSpotID?) -> some View {
-        let isDimmed = context.activeRoute != nil
+        let isDimmed = emphasizesRoute
         let text = Text(name)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.primary)

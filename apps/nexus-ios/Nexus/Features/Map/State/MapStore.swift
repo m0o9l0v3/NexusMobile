@@ -115,13 +115,15 @@ final class MapStore {
         await reloadSnapshotDisplay()
     }
 
-    func surfaceContext(activeRoute: ResolvedRoute? = nil, routeCameraFitRevision: Int = 0) -> MapSurfaceContext {
+    func surfaceContext(activeRoute: ResolvedRoute? = nil, routeCameraFitRevision: Int = 0,
+                        isRouteMinimized: Bool = false) -> MapSurfaceContext {
         MapSurfaceContext(
             focusedSpotID: selection?.canonicalSpotID,
             selectedFloorID: nil,
             contentRevision: contentRevision,
             activeRoute: activeRoute,
-            routeCameraFitRevision: routeCameraFitRevision
+            routeCameraFitRevision: routeCameraFitRevision,
+            isRouteMinimized: isRouteMinimized
         )
     }
 

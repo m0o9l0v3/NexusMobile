@@ -20,13 +20,20 @@ struct MapRootView: View {
     /// 経路を案内している間はタブバーを隠し、地図と経路のカードに画面を使う（#269、Apple の「マップ」の案内中にならう）。
     /// 案内を終えると戻す。出し入れはアニメーションで行う。
     @State private var hidesTabBar = false
+    /// 案内を続けたまま通常の地図に戻している（#269）。経路のカードを隠してタブバーを戻し、
+    /// 上に「案内中」の帯を出す。帯の「経路へ戻る」で案内の画面に戻る。新しい経路・案内の終了で解く。
+    @State private var isGuidanceMinimized = false
+
+    private var showsGuidanceScreen: Bool {
+        routeStore.activeRoute != nil && !isGuidanceMinimized
+    }
 
     private var reservesMapSpace: Bool {
-        routeStore.activeRoute != nil && store.detailState == .none
+        showsGuidanceScreen && store.detailState == .none
     }
 
     private var hasBottomCard: Bool {
-        !store.isSearchActive && (store.detailState != .none || routeStore.activeRoute != nil)
+        !store.isSearchActive && (store.detailState != .none || showsGuidanceScreen)
     }
 
     private var maximumSummaryHeight: CGFloat? {
@@ -65,11 +72,13 @@ struct MapRootView: View {
                     .accessibilitySortPriority(90)
             }
 
-            if let route = routeStore.activeRoute, store.detailState != .none {
+            if let route = routeStore.activeRoute, store.detailState != .none || isGuidanceMinimized {
                 ActiveRouteBannerView(route: route) {
+                    isGuidanceMinimized = false
                     store.dismissDetailForRoute()
                     routeCameraFitRevision += 1
                 }
+                .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                 .accessibilitySortPriority(85)
             }
 
@@ -112,11 +121,13 @@ struct MapRootView: View {
         .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: isRouteSummaryCollapsed)
         .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: detailCardKey)
         .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: routeStore.activeRoute?.requestID)
+        .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: isGuidanceMinimized)
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.isSearchActive)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         // 前面で確定した寸法を背面の地図にだけ渡す。地図の余白は前面の計測に参加しない。
         .background {
-            surface.makeSurface(store.surfaceContext(activeRoute: routeStore.activeRoute, routeCameraFitRevision: routeCameraFitRevision))
+            surface.makeSurface(store.surfaceContext(activeRoute: routeStore.activeRoute, routeCameraFitRevision: routeCameraFitRevision,
+                                                     isRouteMinimized: isGuidanceMinimized))
                 .environment(\.mapSpotSelectionHandler) { spotID in
                     Task { await store.selectOnMap(spotID) }
                 }
@@ -140,6 +151,7 @@ struct MapRootView: View {
         .task { await store.loadSavedMetadata() }
         .onChange(of: routeStore.activeRoute?.requestID) {
             isRouteSummaryCollapsed = false
+            isGuidanceMinimized = false
             if let route = routeStore.activeRoute {
                 store.dismissDetailForRoute()
                 AccessibilityNotification.Announcement(RouteAccessibilityText.started(route)).post()
@@ -153,7 +165,7 @@ struct MapRootView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(hidesTabBar ? .hidden : .visible, for: .tabBar)
-        .onChange(of: routeStore.activeRoute != nil, initial: true) { _, isGuiding in
+        .onChange(of: showsGuidanceScreen, initial: true) { _, isGuiding in
             withAnimation(reduceMotion ? nil : NexusTheme.panelSpring) {
                 hidesTabBar = isGuiding
             }
@@ -240,14 +252,15 @@ struct MapRootView: View {
     private var switchedDetailContent: some View {
         switch store.detailState {
         case .none:
-            if let route = routeStore.activeRoute {
+            if let route = routeStore.activeRoute, !isGuidanceMinimized {
                 // 帯とカードを1枚の面にして、指に追従して開閉する（#269）。
                 RouteSummaryPanel(
                     route: route,
                     isCollapsed: isRouteSummaryCollapsed,
                     maximumFullHeight: maximumSummaryHeight,
                     setCollapsed: { isRouteSummaryCollapsed = $0 },
-                    onDraggingChanged: { isDraggingRouteSummary = $0 }
+                    onDraggingChanged: { isDraggingRouteSummary = $0 },
+                    onMinimize: minimizeGuidance
                 ) { drag in
                     let summary = RouteSummaryCardView(
                         route: route,
@@ -259,7 +272,8 @@ struct MapRootView: View {
                         },
                         headerDrag: drag,
                         onCollapse: { isRouteSummaryCollapsed = true },
-                        drawsBackground: false
+                        drawsBackground: false,
+                        onMinimize: minimizeGuidance
                     )
                     // 上限の高さに収まれば自然な高さ、収まらなければ中でスクロールする。
                     // 差し替えずに同じ面の高さを変えるので、ステップを開いても途切れない（#269）。
@@ -326,7 +340,7 @@ struct MapRootView: View {
     /// 下部のカードの種類と地点。変わったときにカードの出し入れをアニメーションにする。
     private var detailCardKey: String {
         switch store.detailState {
-        case .none: return routeStore.activeRoute == nil ? "none" : "route"
+        case .none: return showsGuidanceScreen ? "route" : "none"
         case .loading(let id): return "loading:\(id.rawValue)"
         case .loaded(let p), .saved(let p, _): return "detail:\(p.summary.canonicalSpotID.rawValue)"
         case .unknown(let id): return "unknown:\(id.rawValue)"
@@ -402,9 +416,17 @@ struct MapRootView: View {
             dismissDetail()
             return
         }
-        if routeStore.activeRoute != nil, store.detailState == .none, !isRouteSummaryCollapsed {
+        if showsGuidanceScreen, store.detailState == .none, !isRouteSummaryCollapsed {
             isRouteSummaryCollapsed = true
         }
+    }
+
+    /// 案内を続けたまま通常の地図に戻る（#269）。
+    private func minimizeGuidance() {
+        withAnimation(reduceMotion ? nil : NexusTheme.panelSpring) {
+            isGuidanceMinimized = true
+        }
+        AccessibilityNotification.Announcement("案内を続けたまま地図に戻りました。上の「経路へ戻る」で案内に戻れます。").post()
     }
 
     private func dismissDetail() {

@@ -38,10 +38,13 @@ struct MapSurfaceContext: Equatable, Sendable {
 
     let activeRoute: ResolvedRoute?
     let routeCameraFitRevision: Int
+    /// 案内を続けたまま通常の地図に戻している（#269）。経路の線は残し、ピンと建物名は通常どおり出す。
+    let isRouteMinimized: Bool
 
     init(focusedSpotID: CanonicalSpotID?, selectedFloorID: String?, contentRevision: Int = 0,
-         activeRoute: ResolvedRoute? = nil, routeCameraFitRevision: Int = 0) {
+         activeRoute: ResolvedRoute? = nil, routeCameraFitRevision: Int = 0, isRouteMinimized: Bool = false) {
         self.activeRoute = activeRoute
+        self.isRouteMinimized = isRouteMinimized
         self.routeCameraFitRevision = routeCameraFitRevision
         self.focusedSpotID = focusedSpotID
         self.selectedFloorID = selectedFloorID

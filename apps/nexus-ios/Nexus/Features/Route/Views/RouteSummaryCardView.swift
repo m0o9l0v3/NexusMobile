@@ -13,6 +13,8 @@ struct RouteSummaryCardView: View {
     var onCollapse: (() -> Void)? = nil
     /// glass の面を自分で描くか。`RouteSummaryPanel` の中ではパネルが描くので false。
     var drawsBackground = true
+    /// 案内を続けたまま通常の地図に戻る（#269）。nil ならボタンを出さない。
+    var onMinimize: (() -> Void)? = nil
 
     /// `RouteStepsSectionView` と同じ開閉の記憶。変わったらカード全体（行の出現・下のボタンの移動）を
     /// 同じばねで動かす（#269）。@SceneStorage の変更には withAnimation が乗らないため、ここで見張る。
@@ -94,12 +96,15 @@ struct RouteSummaryCardView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(destinationAccessibilityLabel)
+            .accessibilityAddTraits(.isHeader)
+            if let onMinimize {
+                RouteMinimizeButton(action: onMinimize)
+            }
         }
         .padding(NexusTheme.spacing12)
         .background(NexusTheme.glassGroupedFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(destinationAccessibilityLabel)
-        .accessibilityAddTraits(.isHeader)
     }
 
     private var destinationAccessibilityLabel: String {
@@ -184,6 +189,8 @@ struct RouteSummaryFigures: View {
 struct RouteSummaryCompactView: View {
     let route: ResolvedRoute
     let onExpand: () -> Void
+    /// 案内を続けたまま通常の地図に戻る（#269）。nil ならボタンを出さない。
+    var onMinimize: (() -> Void)? = nil
     /// glass の面を自分で描くか。`RouteSummaryPanel` の中ではパネルが描く（既定）。
     var drawsBackground = false
 
@@ -203,6 +210,15 @@ struct RouteSummaryCompactView: View {
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, onExpand)
+                    .accessibilityLabel("\(route.destination.label)への経路、\(RouteAccessibilityText.walkingDuration(route))、\(RouteAccessibilityText.distance(route))")
+                    .accessibilityHint("経路の詳細を開きます")
+                    if let onMinimize {
+                        RouteMinimizeButton(action: onMinimize)
+                            .padding(.trailing, -NexusTheme.spacing8)
+                    }
                 }
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -215,11 +231,8 @@ struct RouteSummaryCompactView: View {
         }
         .onTapGesture(perform: onExpand)
         .modifier(GlassCapsuleIfNeeded(enabled: drawsBackground))
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, onExpand)
-        .accessibilityLabel("\(route.destination.label)への経路、\(RouteAccessibilityText.walkingDuration(route))、\(RouteAccessibilityText.distance(route))")
-        .accessibilityHint("経路の詳細を開きます")
+        // 帯そのものは入れ物。読み上げでは「経路の要約（開く）」と「地図に戻る」を別々に読む。
+        .accessibilityElement(children: .contain)
     }
 
     private var durationText: String {
@@ -251,6 +264,27 @@ struct ActiveRouteBannerView: View {
         .font(.subheadline.weight(.semibold))
         .padding(NexusTheme.spacing12)
         .nexusGlassCard(cornerRadius: NexusTheme.primaryCardCornerRadius)
+    }
+}
+
+/// 案内を続けたまま通常の地図に戻るボタン（#269）。帯とカードの行き先の欄に置く。
+/// glass の上に置くので、ガラスを重ねず半透明の塗りの丸にする。当たりは 44pt。
+struct RouteMinimizeButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "map")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 36, height: 36)
+                .background(NexusTheme.glassGroupedFill, in: Circle())
+                .frame(width: NexusTheme.minimumTapTarget, height: NexusTheme.minimumTapTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("地図に戻る")
+        .accessibilityHint("案内を続けたまま、通常の地図に戻ります")
     }
 }
 

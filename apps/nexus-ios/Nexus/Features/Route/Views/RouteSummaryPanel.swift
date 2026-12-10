@@ -14,6 +14,8 @@ struct RouteSummaryPanel<Full: View>: View {
     let setCollapsed: (Bool) -> Void
     /// 引き始め・引き終わりを伝える。Map タブは引いている間、地図の余白を変えない（地図が一緒に動かないように）。
     var onDraggingChanged: (Bool) -> Void = { _ in }
+    /// 案内を続けたまま通常の地図に戻る（#269）。帯に「地図に戻る」ボタンを出す。
+    var onMinimize: (() -> Void)? = nil
     /// 開いたカード。見出しを引く操作は `RouteSummaryPanelDrag` で受け取る。
     @ViewBuilder let full: (RouteSummaryPanelDrag) -> Full
 
@@ -41,7 +43,9 @@ struct RouteSummaryPanel<Full: View>: View {
                     .allowsHitTesting(!isCollapsed)
                     .accessibilityHidden(isCollapsed)
 
-                RouteSummaryCompactView(route: route) { animateCollapsed(false) }
+                // 開いている間は帯のボタンを出さない（透明の帯のボタンが読み上げ・操作に残らないように）。
+                RouteSummaryCompactView(route: route, onExpand: { animateCollapsed(false) },
+                                        onMinimize: isCollapsed ? onMinimize : nil)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { compactHeight = $0 }
                     .opacity(compactOpacity(progress))
                     .allowsHitTesting(isCollapsed)
