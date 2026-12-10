@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// メイン地図画面の下部に 1 行で常時表示する国土地理院の出典表示（E1-4 改訂4 K-3 §4.2、M1 v1.0 仕様決定 テーマ2）。
+/// メイン地図画面の下部に常時表示する国土地理院の出典表示（E1-4 改訂4 K-3 §4.2、M1 v1.0 仕様決定 テーマ2）。
 ///
 /// `MapKitMapSurfaceView` の `.safeAreaInset(edge: .bottom)` として配置することで、
 /// MapKit が Apple Maps のロゴと「Legal（法律に基づく情報）」表記を本部品の直上へ自動で退避し、
@@ -36,14 +36,16 @@ struct MapGSIAttributionView: View {
             Text(notice)
                 .font(.caption2)
                 .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
+                // 承認条件(1) の明示字句は欠けさせない。行数を制限せず、幅に収まらなければ
+                // 省略記号で切らずに折り返す（iPhone 幅・現在地ボタン退避時・AX5 とも）。
                 .allowsTightening(true)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
                 .padding(.horizontal, NexusTheme.spacing8)
                 .padding(.vertical, NexusTheme.spacing4)
-                .background(NexusTheme.cardSurface, in: Capsule())
+                .background(NexusTheme.cardSurface, in: RoundedRectangle(cornerRadius: NexusTheme.spacing8, style: .continuous))
                 .overlay {
-                    Capsule()
+                    RoundedRectangle(cornerRadius: NexusTheme.spacing8, style: .continuous)
                         .stroke(NexusTheme.border, lineWidth: 1)
                 }
                 .nexusElevation(.level1)

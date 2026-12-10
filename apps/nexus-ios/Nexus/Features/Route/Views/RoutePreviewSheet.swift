@@ -102,12 +102,15 @@ private struct RoutePreviewSheet: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
+            // 承認条件(1) の明示字句を欠けさせないよう、大きな文字サイズでは折り返す。
             Text(GSIAttribution.routePreviewNotice)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
                 .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.trailing)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("route.preview.gsiAttribution")
 
             Text("出発地：\(route.origin.label)")
                 .font(.footnote)

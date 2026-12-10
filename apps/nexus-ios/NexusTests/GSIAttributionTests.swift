@@ -3,23 +3,53 @@ import XCTest
 
 /// 国土地理院の出典表記・表示条件・レイアウト余白の単体テスト（K-3 §4.1・§4.2、#26・#85）。
 final class GSIAttributionTests: XCTestCase {
-    // MARK: - 文言と承認番号差し替え
+    // MARK: - 文言と承認番号（国地情使 第 652 号、2026-12-09 承認）
 
-    func testPendingApprovalUsesShortNoticeWithoutFabricatingApprovalNumber() {
-        XCTAssertNil(GSIAttribution.approvalNumber)
-        XCTAssertEqual(GSIAttribution.mapShortNotice, "建物の出典：国土地理院")
+    /// 承認書の条件(1) の明示字句。一字一句・半角スペースの位置まで承認書どおりであること。
+    private let requiredNotice = "測量法に基づく国土地理院長承認（使用）R 8JHs 652"
+
+    func testApprovalNumberMatchesApprovalLetterExactly() {
+        XCTAssertEqual(GSIAttribution.approvalNumber, "R 8JHs 652")
+        XCTAssertEqual(GSIAttribution.requiredNotice, requiredNotice)
+        // 半角スペースは「R」と「8」の間、「JHs」と「652」の間の 2 か所だけ。全角スペースは含めない。
+        XCTAssertEqual(GSIAttribution.requiredNotice?.filter { $0 == " " }.count, 2)
+        XCTAssertFalse(GSIAttribution.requiredNotice?.contains("\u{3000}") ?? true)
+        // 承認番号は半角英数字と半角スペースだけで構成する（全角の「Ｒ」「８」などにしない）。
+        XCTAssertTrue(GSIAttribution.approvalNumber?.allSatisfy(\.isASCII) ?? false)
+    }
+
+    func testMapNoticesContainRequiredNoticeVerbatim() {
+        XCTAssertEqual(GSIAttribution.mapShortNotice, "建物：基盤地図情報を加工　\(requiredNotice)")
+        XCTAssertTrue(GSIAttribution.mapShortNotice.contains(requiredNotice))
+        XCTAssertTrue(GSIAttribution.mapShortNotice.hasSuffix(requiredNotice))
         XCTAssertEqual(GSIAttribution.routePreviewNotice, GSIAttribution.mapShortNotice)
-        XCTAssertFalse(GSIAttribution.mapShortNotice.contains("承認番号"))
+        XCTAssertTrue(GSIAttribution.routePreviewNotice.contains(requiredNotice))
+    }
+
+    func testAboutParagraphsContainUsageRequiredNoticeAndModificationStatement() {
         XCTAssertEqual(GSIAttribution.aboutParagraphs, [
-            "この地図の作成に当たっては、国土地理院の基盤地図情報（建築物の外周線・道路縁）を使用しました。",
-            "建物の形の一部は、基盤地図情報を基準に独自に測量して作成しました。",
+            "この地図の作成に当たっては、国土地理院長の承認を得て、同院の基盤地図情報（建築物の外周線・道路縁）を使用しました。",
+            requiredNotice,
+            "建物の形の一部は、基盤地図情報を基準に独自に測量して作成しました（基盤地図情報を加工して作成）。",
         ])
-        XCTAssertFalse(GSIAttribution.aboutParagraphs.joined().contains("承認番号"))
+        // 明示字句は独立した 1 段落としてそのまま掲載する。
+        XCTAssertTrue(GSIAttribution.aboutParagraphs.contains(requiredNotice))
+        XCTAssertTrue(GSIAttribution.aboutParagraphs.joined().contains("独自に測量して作成"))
         XCTAssertFalse(GSIAttribution.aboutParagraphs.joined().contains("確認中"))
     }
 
-    func testBlankApprovalNumberFallsBackToPendingNotice() {
+    func testApprovalNumberKeepsInternalSpacesAndTrimsOnlyOuterWhitespace() {
+        XCTAssertEqual(GSIAttribution.requiredNotice(approvalNumber: "  R 8JHs 652\n"), requiredNotice)
+        XCTAssertEqual(
+            GSIAttribution.mapShortNotice(approvalNumber: " R 8JHs 652 "),
+            "建物：基盤地図情報を加工　\(requiredNotice)"
+        )
+        XCTAssertEqual(GSIAttribution.fullNoticeParagraphs(approvalNumber: " R 8JHs 652 "), GSIAttribution.aboutParagraphs)
+    }
+
+    func testBlankApprovalNumberFallsBackToNoticeWithoutFabricatedNumber() {
         for raw in [nil, "", "   ", "\n\t "] {
+            XCTAssertNil(GSIAttribution.requiredNotice(approvalNumber: raw))
             XCTAssertEqual(GSIAttribution.mapShortNotice(approvalNumber: raw), "建物の出典：国土地理院")
             XCTAssertEqual(GSIAttribution.fullNoticeParagraphs(approvalNumber: raw), [
                 "この地図の作成に当たっては、国土地理院の基盤地図情報（建築物の外周線・道路縁）を使用しました。",
@@ -28,23 +58,9 @@ final class GSIAttributionTests: XCTestCase {
         }
     }
 
-    func testSettingApprovalNumberSwitchesMapAndAboutNoticesTogether() {
-        let shortNotice = GSIAttribution.mapShortNotice(approvalNumber: "  令8情使、第123号  ")
-        XCTAssertEqual(shortNotice, "建物：国土地理院 基盤地図情報（承認番号 令8情使、第123号）を使用・加工")
-
-        let paragraphs = GSIAttribution.fullNoticeParagraphs(approvalNumber: "  令8情使、第123号  ")
-        XCTAssertEqual(paragraphs, [
-            "この地図の作成に当たっては、国土地理院長の承認を得て、同院の基盤地図情報（建築物の外周線・道路縁）を使用した。（承認番号　令8情使、第123号）",
-            "建物の形の一部は、基盤地図情報を基準に独自に測量して作成した。",
-        ])
-    }
-
     func testAccessibilityLabelMatchesVisibleNotice() {
         XCTAssertEqual(GSIAttribution.accessibilityLabel(), GSIAttribution.mapShortNotice)
-        XCTAssertEqual(
-            GSIAttribution.accessibilityLabel(for: GSIAttribution.mapShortNotice(approvalNumber: "令8情使、第123号")),
-            "建物：国土地理院 基盤地図情報（承認番号 令8情使、第123号）を使用・加工"
-        )
+        XCTAssertTrue(GSIAttribution.accessibilityLabel().contains(requiredNotice))
     }
 
     // MARK: - 表示条件（地図表示中のみ常時表示）

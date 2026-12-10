@@ -15,7 +15,7 @@
 
 ## 未確定事項（現地確認・承認待ち）
 
-1. **座標・距離・所要時間（`distance_m`・`estimated_seconds`）**：国土地理院の測量成果使用承認（測量法第30条）と現地測量（[`docs/map-data/campus-survey-plan.md`](../../docs/map-data/campus-survey-plan.md)）までは空欄・未確定のまま維持する。
+1. **座標・距離・所要時間（`distance_m`・`estimated_seconds`）**：国土地理院の測量成果使用承認（測量法第30条。2026-12-09 に承認済み、国地情使 第 652 号）を受けた基盤地図情報の最新版での照合と現地測量（[`docs/map-data/campus-survey-plan.md`](../../docs/map-data/campus-survey-plan.md)）までは空欄・未確定のまま維持する。
 
 ## 測量でどう埋めるか
 

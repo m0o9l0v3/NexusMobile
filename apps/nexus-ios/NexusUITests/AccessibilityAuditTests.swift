@@ -71,7 +71,10 @@ final class AccessibilityAuditTests: XCTestCase {
         about.tap()
 
         XCTAssertTrue(app.staticTexts["国土地理院の測量成果"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["この地図の作成に当たっては、国土地理院の基盤地図情報（建築物の外周線・道路縁）を使用しました。"].exists)
+        XCTAssertTrue(app.staticTexts["この地図の作成に当たっては、国土地理院長の承認を得て、同院の基盤地図情報（建築物の外周線・道路縁）を使用しました。"].exists)
+        // 承認条件(1) の明示字句（国地情使 第 652 号）を一字一句そのまま表示する。
+        XCTAssertTrue(app.staticTexts["測量法に基づく国土地理院長承認（使用）R 8JHs 652"].exists)
+        XCTAssertTrue(app.staticTexts["建物の形の一部は、基盤地図情報を基準に独自に測量して作成しました（基盤地図情報を加工して作成）。"].exists)
         XCTAssertTrue(app.staticTexts["プライバシー"].exists)
         XCTAssertFalse(app.staticTexts["承認番号と正式な出典表記は確認中です。"].exists)
     }
@@ -138,6 +141,35 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = launch(["-NexusPreviewScreen", "map", "-NexusMapState", "notPublished", "-NexusLocationFixture", "denied"])
         try audit(app, when: app.staticTexts["構内地図はまだ公開されていません"]) { issue in
             Self.acceptsSecondaryLabel(issue, labels: ["公開されると、建物・階と地点をここに表示します。"])
+        }
+    }
+
+    /// 地図表示中の国土地理院出典（K-3、国地情使 第 652 号の条件(1)）。明示字句を一字一句含み、
+    /// iPhone 幅・現在地ボタン表示時に、標準と AX5 の両方で画面からはみ出さず、現在地ボタンと重ならないこと。
+    func testMapGSIAttributionShowsRequiredNoticeWithoutOverlap() {
+        let requiredNotice = "測量法に基づく国土地理院長承認（使用）R 8JHs 652"
+        for contentSize in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = launch([
+                "-NexusMapKitCheck", "-NexusPreviewScreen", "map", "-NexusLocationFixture", "onCampus",
+                "-UIPreferredContentSizeCategoryName", contentSize,
+            ])
+            let attribution = app.descendants(matching: .any)["map.gsiAttribution"]
+            XCTAssertTrue(attribution.waitForExistence(timeout: 10), contentSize)
+            XCTAssertEqual(attribution.label, "建物：基盤地図情報を加工　\(requiredNotice)", contentSize)
+
+            let window = app.windows.firstMatch.frame
+            XCTAssertGreaterThanOrEqual(attribution.frame.minX, window.minX, contentSize)
+            XCTAssertLessThanOrEqual(attribution.frame.maxX, window.maxX, contentSize)
+
+            let locationButton = app.buttons["現在地"]
+            XCTAssertTrue(locationButton.waitForExistence(timeout: 5), contentSize)
+            XCTAssertFalse(attribution.frame.intersects(locationButton.frame), contentSize)
+
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "地図の出典（\(contentSize)）"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
         }
     }
 

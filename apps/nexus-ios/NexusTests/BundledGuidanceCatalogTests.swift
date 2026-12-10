@@ -313,7 +313,7 @@ final class BundledGuidanceCatalogTests: XCTestCase {
         ])
     }
 
-    func testAboutArticleShowsPendingGSIAttributionWithoutSchoolManuscripts() throws {
+    func testAboutArticleShowsApprovedGSIAttributionWithoutSchoolManuscripts() throws {
         let catalog = try decode(articles: [])
         let id = GuidanceArticleID(rawValue: "about")
 
@@ -326,8 +326,9 @@ final class BundledGuidanceCatalogTests: XCTestCase {
                 id: "gsi-attribution",
                 heading: "国土地理院の測量成果",
                 paragraphs: [
-                    "この地図の作成に当たっては、国土地理院の基盤地図情報（建築物の外周線・道路縁）を使用しました。",
-                    "建物の形の一部は、基盤地図情報を基準に独自に測量して作成しました。",
+                    "この地図の作成に当たっては、国土地理院長の承認を得て、同院の基盤地図情報（建築物の外周線・道路縁）を使用しました。",
+                    "測量法に基づく国土地理院長承認（使用）R 8JHs 652",
+                    "建物の形の一部は、基盤地図情報を基準に独自に測量して作成しました（基盤地図情報を加工して作成）。",
                 ]
             ),
             GuidanceSection(
