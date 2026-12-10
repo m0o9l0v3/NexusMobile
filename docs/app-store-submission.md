@@ -18,7 +18,7 @@
 | コンテンツ配信権 | はい（第三者のコンテンツを含み、必要な権利を保有） | 国土地理院の基盤地図情報・学校公式案内を利用 |
 | 年齢制限指定 | 4+ | アカウント機能・UGC・広告・アプリ内ブラウザなし（外部リンクは明示操作で OS 標準ブラウザへ遷移） |
 | バージョンリリース | 手動リリース | 審査通過後、確認のうえ手動で公開する |
-| バージョン／ビルド番号 | `1.0` / `1` | アップロードごとにビルド番号（`CURRENT_PROJECT_VERSION`）を増やす |
+| バージョン／ビルド番号 | `1.0`（ビルド番号は `3` まで使用済み） | アップロードごとにビルド番号を増やす。次は `4` 以降。Organizer の「Manage Version and Build Number」はオフにし、番号は Archive の前に明示する（[`ios-release.md`](ios-release.md) 4.2 の 3）。リポジトリの `CURRENT_PROJECT_VERSION` は `1` のまま |
 
 ---
 
@@ -96,6 +96,7 @@ App Store Connect の「App のプライバシー」では、以下のとおり�
 
 - [`apps/nexus-ios/Config/Info.plist`](../apps/nexus-ios/Config/Info.plist) に `ITSAppUsesNonExemptEncryption = false` を設定済みです。
 - 使用している暗号処理は、OS 標準の HTTPS 通信（`URLSession`）と配信バンドルの整合性検証用 SHA-256（`CryptoKit`）のみであり、輸出コンプライアンスの免除対象に該当します。
+- 2026-11-28 にアップロードした `1.0 (3)` では、App Store Connect で輸出コンプライアンスの追加の質問は出ませんでした。
 
 ---
 
@@ -151,6 +152,8 @@ This app is an official open-campus guide provided with permission from the scho
 ## 7. 審査提出前の最終ゲートチェックリスト
 
 > App Store Connect 上のアプリ情報（`Nexus - 構内案内マップ`／Apple ID `6835314645`）・価格（無料／日本のみ）・アプリのプライバシー・1.0 提出準備メタデータは登録済み、PR [#253](https://github.com/m0o9l0v3/NexusMobile/pull/253) は `develop` へマージ済みです。
+>
+> 2026-11-28 に TestFlight の内部テストへ `1.0 (3)`（`6fd0dd5`）を先行配布し、実機1台でインストール・起動を確認しました。この版は正式地図・K-3 承認番号（PR #258）・#80 の採用値を反映する前のものです。外部テスト（ベータ版 App 審査）と2台目の実機確認（B23）は未実施です（[#87 の §7](verification/v1.0-integration-test.md#7-段階-b-の記入テンプレートオーナー用)）。
 
 1. **地図・経路データの確定と本番公開（最大ブロッカー）**
    - [ ] 構内 14 棟・入口・屋外歩行ネットワークの現地測量を実施し、正式データを生成する（[#26](https://github.com/m0o9l0v3/NexusMobile/issues/26)・[#32](https://github.com/m0o9l0v3/NexusMobile/issues/32)・[#33](https://github.com/m0o9l0v3/NexusMobile/issues/33)）。
@@ -159,10 +162,12 @@ This app is an official open-campus guide provided with permission from the scho
    - [ ] 基盤地図情報の最新版を再ダウンロードし（承認の条件(5)）、現地照合の後に [`building-provenance.csv`](../map-data/normalized/building-provenance.csv) の `terms` へ承認の内容を記入する。実機で承認書の字句と照合する（B12・B16）。
    - [ ] 成果品を得たら 1 部提出し、Web 上で公開する場合は URL を国土地理院へ報告する（条件(2)）。JIS X 7115 準拠のメタデータを作る（条件(4)）。
 2. **公開サイトの反映**
-   - [ ] `/privacy/` を含む最新の `web/` ビルドを本番（`https://www.nexus-app.jp/privacy/`）へデプロイし、スマホ／PC・ライト／ダークで表示を確認する（[`web-hosting.md`](web-hosting.md)）。
+   - [x] `/privacy/` を含む `web/` ビルドを本番（`https://www.nexus-app.jp/privacy/`）へデプロイした（2026-11-28、`383eb8f` を反映。`/privacy/` の `no-cache` は NexusInfra #32 で追加。[`web-hosting.md`](web-hosting.md)）。
+   - [ ] `/privacy/` をスマホ／PC・ライト／ダークで表示し、崩れがないことを確認する。
 3. **実機検証と運用確認**
    - [ ] 実機での GPS 精度・位置権限・電池消費の計測（[#80](https://github.com/m0o9l0v3/NexusMobile/issues/80) / B20）を完了し、`LocationAcquisitionSettings` の本採用値を確定する。
-   - [ ] TestFlight 配布および段階 B 統合試験（[#78](https://github.com/m0o9l0v3/NexusMobile/issues/78)・[#79](https://github.com/m0o9l0v3/NexusMobile/issues/79)・[#87](https://github.com/m0o9l0v3/NexusMobile/issues/87)）を完了する。
+   - [x] TestFlight の内部テストへ `1.0 (3)` を先行配布し、実機1台でインストール・起動を確認した（2026-11-28、B22 の一部）。
+   - [ ] 正式地図・K-3 承認番号・#80 の採用値を反映した版を TestFlight で配布し、外部テスト（ベータ版 App 審査）と段階 B 統合試験（2台以上の実機での B23 を含む。[#78](https://github.com/m0o9l0v3/NexusMobile/issues/78)・[#79](https://github.com/m0o9l0v3/NexusMobile/issues/79)・[#87](https://github.com/m0o9l0v3/NexusMobile/issues/87)）を完了する。
    - [ ] E8 本番運用・セキュリティ証跡を最終突合する（[`v1.0-integration-test.md`](verification/v1.0-integration-test.md) §6）。
 4. **リリース判定・審査提出・公開後更新**
    - [ ] 正式地図反映後のスクリーンショットを撮影し、App Store Connect のメタデータを確定する。
