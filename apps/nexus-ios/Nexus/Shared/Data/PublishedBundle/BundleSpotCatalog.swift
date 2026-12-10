@@ -46,8 +46,16 @@ struct BundleSpotCatalog: Sendable {
             // null・未知の値は種別なし。既存の種別に丸めない（E2-5 O-2c）。
             kind: spot.kind.flatMap(SpotKind.init(rawValue:)),
             buildingName: buildingName(for: spot),
-            floorName: spot.placement?.floorID.flatMap { floorNames[$0] }
+            floorName: spot.placement?.floorID.flatMap { floorNames[$0] },
+            hasMapPlacement: hasMapPlacement(spot)
         )
+    }
+
+    /// 地点そのものが地図上に位置を持つか（#265）。`CampusMapContent` がピンを置く条件と同じで、
+    /// 座標を持つ（目印など）か、建物を目的地にしている。建物が地図にあることは不変条件（§5.3）で検査済み。
+    private func hasMapPlacement(_ spot: ParticipantBundle.Spot) -> Bool {
+        guard let placement = spot.placement else { return false }
+        return placement.point != nil || (placement.featureType == "building" && placement.buildingID != nil)
     }
 
     /// 所在する建物の名前（E2-5 §5.2）。`building.properties.name` は「ほかの地点の所在する建物」の

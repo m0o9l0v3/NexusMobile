@@ -35,6 +35,9 @@ struct SpotSummary: Identifiable, Equatable, Sendable {
     let kind: SpotKind?
     let buildingName: String?
     let floorName: String?
+    /// 地点そのものが地図上に位置を持つ（建物を目的地にした地点・座標のある目印。#265）。
+    /// このとき建物・階が無くても場所は地図で示せるので、「場所は未提供」と言わない。
+    let hasMapPlacement: Bool
 
     var id: CanonicalSpotID { canonicalSpotID }
 
@@ -43,13 +46,20 @@ struct SpotSummary: Identifiable, Equatable, Sendable {
         displayName: String,
         kind: SpotKind?,
         buildingName: String? = nil,
-        floorName: String? = nil
+        floorName: String? = nil,
+        hasMapPlacement: Bool = false
     ) {
         self.canonicalSpotID = canonicalSpotID
         self.displayName = displayName
         self.kind = kind
         self.buildingName = Self.locationComponent(buildingName)
         self.floorName = Self.locationComponent(floorName)
+        self.hasMapPlacement = hasMapPlacement
+    }
+
+    /// 「場所は未提供」と示すべき地点か。建物・階が無く、地図上の位置も無いときだけ true。
+    var isLocationUnavailable: Bool {
+        buildingName == nil && floorName == nil && !hasMapPlacement
     }
 
     static func locationComponent(_ name: String?) -> String? {
@@ -72,7 +82,7 @@ struct SpotSummary: Identifiable, Equatable, Sendable {
     }
 
     /// VoiceOver が「名称、種別、建物、階」を一まとまりで読むためのラベル。種別がなければ読まない。
-    /// 建物・階が未提供のときは「場所は未提供」と読み上げ、黙って省略しない。
+    /// 建物・階が未提供で地図上の位置も無いときは「場所は未提供」と読み上げ、黙って省略しない。
     var accessibilityLabelText: String {
         var parts: [String] = [displayName]
         if let kind {
@@ -84,7 +94,7 @@ struct SpotSummary: Identifiable, Equatable, Sendable {
         if let floorName {
             parts.append(floorName)
         }
-        if buildingName == nil && floorName == nil {
+        if isLocationUnavailable {
             parts.append("場所は未提供")
         }
         return parts.joined(separator: "、")
