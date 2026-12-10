@@ -1,6 +1,6 @@
 # Archived history
 
-> This document describes the retired Expo/Jest test setup for `apps/mobile-ios/`, deleted on 2026-09-29. The current iOS test target is `apps/nexus-ios/NexusTests/`, run by the `ios-xcode-test` GitHub Actions job. Keep this file as historical evidence; do not use its commands for current iOS work.
+> This document describes the retired Expo/Jest test setup for `apps/mobile-ios/`, deleted on 2026-09-29. The current iOS test target is `apps/nexus-ios/NexusTests/`, run locally by the person changing the app (GitHub Actions stopped running iOS builds and tests on 2026-12-11; see `docs/ios-ci.md`). Keep this file as historical evidence; do not use its commands for current iOS work.
 
 # #74 mobile-ios のテスト基盤
 
