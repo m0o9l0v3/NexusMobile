@@ -7,6 +7,8 @@ struct RouteSummaryCardView: View {
     let onEndGuidance: () -> Void
     var onChangeOrigin: (() -> Void)? = nil
     var onRecalculate: (() -> Void)? = nil
+    /// 上部のつまみと見出しを下へ引いたときに1行の帯へ畳む（#269）。nil ならつまみを出さない。
+    var onCollapse: (() -> Void)? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var row: AnyLayout {
@@ -20,15 +22,7 @@ struct RouteSummaryCardView: View {
             if let savedMetadata {
                 SavedContentBannerView(metadata: savedMetadata)
             }
-            Text("\(route.destination.label)への経路")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            if let name = route.origin.displayName {
-                // glass の上の文字は .primary にし、階層は大きさで付ける（.secondary は glass 上で読みにくい、#269）。
-                Text("出発地　\(name)")
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-            }
+            header
             row {
                 Label("徒歩 \(RouteSummaryFormatter.formatWalkingDuration(seconds: route.totalEstimatedSeconds))（目安）",
                       systemImage: "figure.walk")
@@ -69,6 +63,35 @@ struct RouteSummaryCardView: View {
         .nexusGlassCard()
     }
 
+    /// 見出しと出発地。畳めるときは上につまみを出し、この部分を下へ引くと帯へ畳む（#269）。
+    /// ステップ一覧のスクロールとぶつからないよう、引ける範囲はここだけにする。
+    @ViewBuilder
+    private var header: some View {
+        let content = VStack(alignment: .leading, spacing: NexusTheme.spacing12) {
+            if onCollapse != nil {
+                RouteSummaryGrabber()
+            }
+            Text("\(route.destination.label)への経路")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            if let name = route.origin.displayName {
+                // glass の上の文字は .primary にし、階層は大きさで付ける（.secondary は glass 上で読みにくい、#269）。
+                Text("出発地　\(name)")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if let onCollapse {
+            content
+                .contentShape(Rectangle())
+                .routeSummaryDragToggle(.down, action: onCollapse)
+                .accessibilityAction(named: "経路の要約を畳む", onCollapse)
+        } else {
+            content
+        }
+    }
+
     private func originButton(_ title: String, action: @escaping () -> Void) -> some View {
         cardButton(title, action: action)
     }
@@ -92,28 +115,35 @@ struct RouteSummaryCompactView: View {
 
     var body: some View {
         Button(action: onExpand) {
-            HStack(spacing: NexusTheme.spacing8) {
-                Image(systemName: "figure.walk")
-                    .accessibilityHidden(true)
-                ViewThatFits(in: .horizontal) {
-                    Text("\(route.destination.label)へ　\(durationText)・\(distanceText)")
-                    Text("\(route.destination.label)へ")
+            VStack(spacing: 2) {
+                RouteSummaryGrabber()
+                    .padding(.top, NexusTheme.spacing4)
+                HStack(spacing: NexusTheme.spacing8) {
+                    Image(systemName: "figure.walk")
+                        .accessibilityHidden(true)
+                    ViewThatFits(in: .horizontal) {
+                        Text("\(route.destination.label)へ　\(durationText)・\(distanceText)")
+                        Text("\(route.destination.label)へ")
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.up")
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityHidden(true)
                 }
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.up")
-                    .font(.footnote.weight(.semibold))
-                    .accessibilityHidden(true)
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .padding(.horizontal, NexusTheme.spacing16)
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
-            .foregroundStyle(.primary)
-            .padding(.horizontal, NexusTheme.spacing16)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.bottom, NexusTheme.spacing4)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .nexusFloatingGlass(in: Capsule(), interactive: true)
+        // 押すほか、上へ引いても開く（#269）。
+        .routeSummaryDragToggle(.up, action: onExpand)
         .accessibilityLabel("\(route.destination.label)への経路、\(RouteAccessibilityText.walkingDuration(route))、\(RouteAccessibilityText.distance(route))")
         .accessibilityHint("経路の詳細を開きます")
     }
@@ -147,6 +177,57 @@ struct ActiveRouteBannerView: View {
         .font(.subheadline.weight(.semibold))
         .padding(NexusTheme.spacing12)
         .nexusGlassCard(cornerRadius: NexusTheme.primaryCardCornerRadius)
+    }
+}
+
+/// 経路の要約の帯とカードの上に出す、引けることを示すつまみ（#269）。
+struct RouteSummaryGrabber: View {
+    var body: some View {
+        Capsule()
+            .fill(Color.primary.opacity(0.3))
+            .frame(width: 36, height: 5)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+}
+
+/// 帯を上へ・カードを下へ引いて開閉する（#269）。指に弱く付いていき、勢いを含めて一定以上引いたら開閉する。
+private struct RouteSummaryDragToggle: ViewModifier {
+    enum Direction { case up, down }
+
+    let direction: Direction
+    let action: () -> Void
+
+    @GestureState private var translation: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 指を離したときの見込みの移動量（勢いを含む）がこれを超えたら開閉する。
+    private static let threshold: CGFloat = 48
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: reduceMotion ? 0 : followOffset)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 8)
+                    .updating($translation) { value, state, _ in state = value.translation.height }
+                    .onEnded { value in
+                        let moved = direction == .up ? -value.predictedEndTranslation.height : value.predictedEndTranslation.height
+                        if moved > Self.threshold { action() }
+                    }
+            )
+            .animation(reduceMotion ? nil : .interactiveSpring(), value: translation)
+    }
+
+    /// 引く向きにだけ、弱めて付いていく（逆向きには動かさない）。
+    private var followOffset: CGFloat {
+        let raw = direction == .up ? min(translation, 0) : max(translation, 0)
+        return raw * 0.35
+    }
+}
+
+extension View {
+    fileprivate func routeSummaryDragToggle(_ direction: RouteSummaryDragToggle.Direction, action: @escaping () -> Void) -> some View {
+        modifier(RouteSummaryDragToggle(direction: direction, action: action))
     }
 }
 

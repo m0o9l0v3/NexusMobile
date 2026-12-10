@@ -228,7 +228,8 @@ struct MapRootView: View {
                     onChangeOrigin: configuredOriginStore.map { originStore in
                         { Task { await originStore.beginOriginChangeForActiveRoute() } }
                     },
-                    onRecalculate: recalculateAction(for: route)
+                    onRecalculate: recalculateAction(for: route),
+                    onCollapse: { isRouteSummaryCollapsed = true }
                 )
                 if isRouteSummaryCollapsed {
                     RouteSummaryCompactView(route: route) { isRouteSummaryCollapsed = false }
