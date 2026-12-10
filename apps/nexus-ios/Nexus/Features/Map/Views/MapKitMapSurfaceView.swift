@@ -7,9 +7,9 @@ import SwiftUI
 /// Apple の地図タイルは背景にすぎず、通信できずタイルが読めなくても構内の表示は欠けない（#24 で検証）。
 /// ズームに応じたピン・地点名の出し分けは `CampusMapZoomPolicy`（#26）。
 /// 選んだ地点と所在する建物の強調、その地点へのカメラの移動は `CampusMapFocus`（#28）。
-/// ピンを選ぶと `mapSpotSelectionHandler` で Map タブへ伝える（§5.1-3）。建物の Spot のピンは
-/// ズームに関わらず出るので、建物はピンから選べる。建物のラベルは、ピンの地点名と重なって
-/// シミュレーターで選べなかったため選べる部品にしていない。
+/// ピンを選ぶと `mapSpotSelectionHandler` で Map タブへ伝える（§5.1-3）。建物そのものの地点は、
+/// 同じ名前の建物のラベルがあればピンを出さず（#266）、ラベルか建物の形をタップして選ぶ。
+/// 経路を表示している間は、選択中の地点以外のピンを出さず、建物のラベルを薄くする（#266）。
 /// 現在地の青い点と追従は `CurrentLocationStore`（#29、環境から受け取る）。利用者が地図を動かす・拡大縮小すると
 /// 追従を止める。地点を選んでカメラを移したときも止める（次の点でカメラを引き戻さない）。
 /// 地図を描けないとき（読込中・掲載なし・失敗）の表示は `MapSurfaceStateView`（#31）。
@@ -119,6 +119,7 @@ struct MapKitMapSurfaceView: View {
             }
 #endif
             let buildingIDsUsingPinNames = pinNamesVisibleOnBuildings
+            let labelSpotIDs = spotIDsSelectableByBuildingLabel
             ForEach(content.buildings) { building in
                 MapPolygon(building.mkPolygon)
                     .foregroundStyle(
@@ -127,14 +128,7 @@ struct MapKitMapSurfaceView: View {
 
                 if let name = building.name, !emphasizesRouteMarkers, !buildingIDsUsingPinNames.contains(building.id) {
                     Annotation("", coordinate: building.labelCoordinate.clLocationCoordinate, anchor: .top) {
-                        Text(name)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, NexusTheme.spacing4)
-                            .background(.background.opacity(0.75), in: Capsule())
-                            .padding(.top, NexusTheme.spacing8)
-                            .allowsHitTesting(false)
-                            .accessibilityLabel("建物、\(name)")
+                        buildingLabel(name, spotID: labelSpotIDs[building.id])
                     }
                     .annotationTitles(.hidden)
                 }
@@ -355,7 +349,47 @@ struct MapKitMapSurfaceView: View {
     private var visiblePins: [CampusMapContent.Pin] {
         let level = zoomLevel
         return content.pins.filter {
-            CampusMapZoomPolicy.showsPin($0, at: level, focusedSpotID: context.focusedSpotID)
+            CampusMapZoomPolicy.showsPin($0, at: level, focusedSpotID: context.focusedSpotID,
+                                         isRouteActive: context.activeRoute != nil)
+        }
+    }
+
+    /// ピンを出さず、建物のラベルで選ぶ地点（建物の ID → 地点）。選択中でピンが出ている建物は含めない。
+    private var spotIDsSelectableByBuildingLabel: [String: CanonicalSpotID] {
+        var result: [String: CanonicalSpotID] = [:]
+        for pin in content.pins where CampusMapZoomPolicy.isRepresentedByBuildingLabel(pin) && pin.spotID != context.focusedSpotID {
+            if let buildingID = pin.buildingID, result[buildingID] == nil {
+                result[buildingID] = pin.spotID
+            }
+        }
+        return result
+    }
+
+    /// 建物の名前。地点を表すときはタップで選べるボタンにする（44pt の当たり、#266）。
+    /// 経路を表示している間は薄くして、経路の線と始終点を目立たせる。
+    @ViewBuilder
+    private func buildingLabel(_ name: String, spotID: CanonicalSpotID?) -> some View {
+        let isDimmed = context.activeRoute != nil
+        let text = Text(name)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, NexusTheme.spacing4)
+            .background(.background.opacity(0.75), in: Capsule())
+            .padding(.top, NexusTheme.spacing8)
+            .opacity(isDimmed ? 0.45 : 1)
+        if let spotID {
+            Button { selectSpot(spotID) } label: {
+                text
+                    .frame(minWidth: NexusTheme.minimumTapTarget, minHeight: NexusTheme.minimumTapTarget, alignment: .top)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("建物、\(name)")
+            .accessibilityHint("地点の詳細を開きます")
+        } else {
+            text
+                .allowsHitTesting(false)
+                .accessibilityLabel("建物、\(name)")
         }
     }
 
@@ -414,8 +448,9 @@ struct MapKitMapSurfaceView: View {
 
     // 同じ座標に同じ名前のカプセルが重なり、ピンの先端とリングを隠すのを防ぐ。
     private var pinNamesVisibleOnBuildings: Set<String> {
-        Set(content.pins.compactMap { pin in
-            pin.isNamedByBuildingLabel && showsPinName(pin) ? pin.buildingID : nil
+        let visibleIDs = Set(visiblePins.map(\.spotID))
+        return Set(content.pins.compactMap { pin in
+            pin.isNamedByBuildingLabel && visibleIDs.contains(pin.spotID) && showsPinName(pin) ? pin.buildingID : nil
         })
     }
 
@@ -435,9 +470,12 @@ struct MapKitMapSurfaceView: View {
         // 東西は余白を多めにする。地点名はピンの下に横長に出るため、東西の端のピンの名前が
         // 画面の外へはみ出さないように（#26 の確認で、西端のランドマークの名前が切れていた）。
         let longitudeDelta = max(bounds.maxLongitude - bounds.minLongitude, 0.0005) * 1.6
+        // ピンは座標の上に立ち、名前は座標の下に出る。北端のピン（正門など）が検索欄に掛からないよう、
+        // 中心を南北の幅の 6% だけ北へずらし、北側の余白を広げる（#266）。
+        let northShift = (bounds.maxLatitude - bounds.minLatitude) * 0.06
         return CampusMapFocus.Region(
             center: CampusMapCoordinate(
-                latitude: (bounds.minLatitude + bounds.maxLatitude) / 2,
+                latitude: (bounds.minLatitude + bounds.maxLatitude) / 2 + northShift,
                 longitude: (bounds.minLongitude + bounds.maxLongitude) / 2
             ),
             latitudeDelta: latitudeDelta,
