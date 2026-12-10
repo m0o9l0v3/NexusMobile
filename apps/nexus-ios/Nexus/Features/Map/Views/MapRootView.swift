@@ -17,6 +17,9 @@ struct MapRootView: View {
     @State private var isRouteSummaryCollapsed = false
     /// 経路の要約を指で引いている間は true。地図の下の余白を変えず、地図が指と一緒に動かないようにする（#269）。
     @State private var isDraggingRouteSummary = false
+    /// 経路を案内している間はタブバーを隠し、地図と経路のカードに画面を使う（#269、Apple の「マップ」の案内中にならう）。
+    /// 案内を終えると戻す。出し入れはアニメーションで行う。
+    @State private var hidesTabBar = false
 
     private var reservesMapSpace: Bool {
         routeStore.activeRoute != nil && store.detailState == .none
@@ -145,6 +148,12 @@ struct MapRootView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .navigationBar)
+        .toolbar(hidesTabBar ? .hidden : .visible, for: .tabBar)
+        .onChange(of: routeStore.activeRoute != nil, initial: true) { _, isGuiding in
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                hidesTabBar = isGuiding
+            }
+        }
         .modifier(CurrentLocationFlowModifier(store: currentLocation))
         .sheet(item: Binding(get: { routeOriginStore?.session }, set: { session in
             if session == nil { routeOriginStore?.cancelSelection() }
