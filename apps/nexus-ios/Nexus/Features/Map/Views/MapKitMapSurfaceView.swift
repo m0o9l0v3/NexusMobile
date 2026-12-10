@@ -34,6 +34,8 @@ struct MapKitMapSurfaceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mapOverlayInsets) private var overlayInsets
     @Environment(\.mapSpotSelectionHandler) private var selectSpotHandler
+    @Environment(\.mapBackgroundInteractionHandler) private var backgroundInteractionHandler
+    @Environment(\.mapIsCoveredByPanel) private var isCoveredByPanel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(CurrentLocationStore.self) private var currentLocation: CurrentLocationStore?
 
@@ -89,10 +91,13 @@ struct MapKitMapSurfaceView: View {
                     .background(NexusTheme.cardSurface, in: RoundedRectangle(cornerRadius: NexusTheme.spacing8))
             }
         }
-        // 地図表示中は下部に国土地理院の出典（承認条件(1) の明示字句を含む）を常時表示する（K-3 §4.2）。
+        // 地図が見えている間は下部に国土地理院の出典（承認条件(1) の明示字句を含む）を表示する（K-3 §4.2）。
+        // 検索欄を開いて地図の大半が覆われている間だけ隠す（#269）。
         // safeAreaInset で配置することで Apple Maps のロゴ・Legal 表記が自動的に本表示の上側へ退避する。
         .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
-            MapGSIAttributionView(reservesCurrentLocationButtonSpace: currentLocation != nil)
+            if !isCoveredByPanel {
+                MapGSIAttributionView(reservesCurrentLocationButtonSpace: currentLocation != nil)
+            }
         }
         .safeAreaPadding(.top, overlayInsets.top)
         .safeAreaPadding(.bottom, overlayInsets.bottom)
@@ -173,6 +178,7 @@ struct MapKitMapSurfaceView: View {
         .onChange(of: position.positionedByUser) { _, positionedByUser in
             if positionedByUser {
                 currentLocation?.userMovedCamera()
+                backgroundInteractionHandler(.userMovedCamera)
             }
         }
         // 追従を始めたら、利用者が先に動かした位置を同じ位置のままアプリの位置として置き直す。
@@ -394,7 +400,7 @@ struct MapKitMapSurfaceView: View {
     }
 
     /// 地図の建物をタップした。形を数 m 広げて判定し、その建物の Spot を選ぶ（`CampusMapHitTest`）。
-    /// どの建物にも当たらなければ何もしない（選択は解かない）。
+    /// どの建物にも当たらなければ、地図そのものへのタップとして Map タブへ伝える（#269）。
     private func selectBuilding(at location: CGPoint, proxy: MapProxy) {
         guard let tapped = proxy.convert(location, from: .local) else { return }
         // 指の大きさに当たる長さ（m）を、タップした位置の縮尺から測る。
@@ -410,6 +416,8 @@ struct MapKitMapSurfaceView: View {
             toleranceMeters: CampusMapHitTest.toleranceMeters(metersPerPoint: metersPerPoint)
         ) {
             selectSpot(spotID)
+        } else {
+            backgroundInteractionHandler(.tapOutsideSpots)
         }
     }
 

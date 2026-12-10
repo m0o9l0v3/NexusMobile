@@ -13,13 +13,15 @@ struct MapRootView: View {
     @State private var availableHeight: CGFloat = 0
     @State private var searchHeight: CGFloat = 0
     @State private var summaryHeight: CGFloat = 0
+    /// 地図に触ったときに経路の要約を1行の帯に畳む（#269）。新しい経路になると開き直す。
+    @State private var isRouteSummaryCollapsed = false
 
     private var reservesMapSpace: Bool {
         routeStore.activeRoute != nil && store.detailState == .none
     }
 
     private var hasBottomCard: Bool {
-        store.detailState != .none || routeStore.activeRoute != nil
+        !store.isSearchActive && (store.detailState != .none || routeStore.activeRoute != nil)
     }
 
     private var maximumSummaryHeight: CGFloat? {
@@ -85,15 +87,21 @@ struct MapRootView: View {
                 .accessibilitySortPriority(70)
             }
 
-            detailContent
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { summaryHeight = $0 }
-                .accessibilitySortPriority(80)
+            // 検索欄を開いている間は下部のカードを出さない（検索欄と重ねない、#269）。閉じると元に戻る。
+            if !store.isSearchActive {
+                detailContent
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { summaryHeight = $0 }
+                    .accessibilitySortPriority(80)
+                    .transition(.opacity)
+            }
         }
         .padding(.horizontal, NexusTheme.spacing16)
         .padding(.top, NexusTheme.spacing4)
         .padding(.bottom, NexusTheme.spacing16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentLocation?.showsOffCampusNotice)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: isRouteSummaryCollapsed)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.isSearchActive)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         // 前面で確定した寸法を背面の地図にだけ渡す。地図の余白は前面の計測に参加しない。
         .background {
@@ -104,6 +112,10 @@ struct MapRootView: View {
                 .environment(\.mapContentRetryHandler) {
                     await store.mapContentRetried()
                 }
+                .environment(\.mapBackgroundInteractionHandler) { interaction in
+                    handleMapBackgroundInteraction(interaction)
+                }
+                .environment(\.mapIsCoveredByPanel, store.isSearchActive)
                 .environment(currentLocation)
                 .environment(\.mapOverlayInsets, EdgeInsets(
                     top: reservesMapSpace ? searchHeight + NexusTheme.spacing8 : 0,
@@ -116,6 +128,7 @@ struct MapRootView: View {
         }
         .task { await store.loadSavedMetadata() }
         .onChange(of: routeStore.activeRoute?.requestID) {
+            isRouteSummaryCollapsed = false
             if let route = routeStore.activeRoute {
                 store.dismissDetailForRoute()
                 AccessibilityNotification.Announcement(RouteAccessibilityText.started(route)).post()
@@ -217,11 +230,15 @@ struct MapRootView: View {
                     },
                     onRecalculate: recalculateAction(for: route)
                 )
-                ViewThatFits(in: .vertical) {
-                    summary.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { summary }
+                if isRouteSummaryCollapsed {
+                    RouteSummaryCompactView(route: route) { isRouteSummaryCollapsed = false }
+                } else {
+                    ViewThatFits(in: .vertical) {
+                        summary.fixedSize(horizontal: false, vertical: true)
+                        ScrollView { summary }
+                    }
+                    .frame(maxHeight: maximumSummaryHeight, alignment: .bottom)
                 }
-                .frame(maxHeight: maximumSummaryHeight, alignment: .bottom)
             }
 
         case .loading(let canonicalSpotID):
@@ -233,7 +250,7 @@ struct MapRootView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(NexusTheme.spacing20)
-            .nexusFloatingSurface(cornerRadius: 24)
+            .nexusGlassCard()
             .accessibilityElement(children: .combine)
             .accessibilityLabel("地点情報を読み込み中、\(canonicalSpotID.rawValue)")
 
@@ -310,8 +327,7 @@ struct MapRootView: View {
             }
             if let onRetry {
                 Button("再試行", action: onRetry)
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .nexusCardButton()
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +358,26 @@ struct MapRootView: View {
             }
         }
         .padding(NexusTheme.spacing20)
-        .nexusFloatingSurface(cornerRadius: 24)
+        .nexusGlassCard()
+    }
+
+    /// 地図そのものへの操作（#269）。検索欄を閉じ、カードを畳む・閉じて、地図を動かしやすくする。
+    /// - 検索欄を開いていれば閉じる（ほかは変えない）。
+    /// - 地点詳細が出ていて何もない所をタップしたら、選択を外して閉じる（案内中は経路の要約へ戻る）。
+    /// - 経路の要約が出ていれば、タップでも地図を動かしても1行の帯に畳む。
+    private func handleMapBackgroundInteraction(_ interaction: MapBackgroundInteraction) {
+        if store.isSearchActive {
+            store.isSearchActive = false
+            searchStore.endEditing()
+            return
+        }
+        if interaction == .tapOutsideSpots, store.detailState != .none {
+            dismissDetail()
+            return
+        }
+        if routeStore.activeRoute != nil, store.detailState == .none, !isRouteSummaryCollapsed {
+            isRouteSummaryCollapsed = true
+        }
     }
 
     private func dismissDetail() {

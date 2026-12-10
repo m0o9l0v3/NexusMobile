@@ -64,8 +64,7 @@ struct SpotDetailCardView: View {
                     // ダークのアクセント色は明るいため、システム既定の白ではなく OnAccent（ダークは黒）にする（#78）。
                     .foregroundStyle(NexusTheme.onAccent)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .nexusCardButton(prominent: true)
             .accessibilityHint("\(summary.displayName)への経路のプレビューを開きます")
             if !typeSize.isAccessibilitySize, let onChooseOrigin {
                 chooseOriginButton(action: onChooseOrigin)
@@ -75,7 +74,7 @@ struct SpotDetailCardView: View {
         // AX でも固定操作の上下に余白を取り過ぎず、本文のスクロール域を保つ。
         .padding(.vertical, typeSize.isAccessibilitySize ? NexusTheme.spacing8 : NexusTheme.spacing20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .nexusFloatingSurface(cornerRadius: 24)
+        .nexusGlassCard()
     }
 
     private var header: some View {
@@ -131,14 +130,14 @@ struct SpotDetailCardView: View {
             if let descriptionText = presentation.descriptionText {
                 Text(descriptionText)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if let scheduleText = presentation.scheduleText {
                 Label(scheduleText, systemImage: "clock")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
@@ -150,7 +149,7 @@ struct SpotDetailCardView: View {
                     if let scheduleText = relatedEvent.scheduleText {
                         Text(scheduleText)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.primary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,9 +165,9 @@ struct SpotDetailCardView: View {
         Button(action: action) {
             Text("出発地を選ぶ")
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget)
+                .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget - 12)
         }
-        .buttonStyle(.borderless)
+        .nexusCardButton()
     }
 
     private var locationText: String {

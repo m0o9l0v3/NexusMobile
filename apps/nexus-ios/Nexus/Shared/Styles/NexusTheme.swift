@@ -26,6 +26,8 @@ enum NexusTheme {
     static let primaryCardCornerRadius: CGFloat = 20
     /// タブバーから伸びる下のシートの上の角（デザインルール「ボトムナビ外枠 22-28px」）。
     static let attachedSheetTopCornerRadius: CGFloat = 28
+    /// 地図の上に浮く下部カード（経路の要約・地点詳細）の角。ボトムナビ外枠と同じ 22〜28px の範囲（#269）。
+    static let mapCardCornerRadius: CGFloat = 28
     /// タブバーから伸びる下のシートと画面の端（左右・下）の間。
     static let attachedSheetMargin: CGFloat = 8
 

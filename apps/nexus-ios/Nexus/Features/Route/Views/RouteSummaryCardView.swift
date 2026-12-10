@@ -24,9 +24,10 @@ struct RouteSummaryCardView: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             if let name = route.origin.displayName {
+                // glass の上の文字は .primary にし、階層は大きさで付ける（.secondary は glass 上で読みにくい、#269）。
                 Text("出発地　\(name)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
             }
             row {
                 Label("徒歩 \(RouteSummaryFormatter.formatWalkingDuration(seconds: route.totalEstimatedSeconds))（目安）",
@@ -43,7 +44,7 @@ struct RouteSummaryCardView: View {
                 let floors = route.traversedFloorLabels.joined(separator: "、")
                 Text(floors.isEmpty ? "屋内区間あり" : "屋内区間あり　\(floors)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
             }
             if !route.outdoorSteps.isEmpty {
                 RouteStepsSectionView(steps: route.outdoorSteps, routeID: route.requestID)
@@ -59,47 +60,70 @@ struct RouteSummaryCardView: View {
                 }
             }
             row {
-                Button(action: onFitRoute) {
-                    Text("全体を表示")
-                        .padding(.horizontal, NexusTheme.spacing12)
-                        .padding(.vertical, NexusTheme.spacing8)
-                        .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget)
-                        .foregroundStyle(Color.accentColor)
-                        .background(NexusTheme.tintSurface, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                Button(action: onEndGuidance) {
-                    Text("案内を終了")
-                        .padding(.horizontal, NexusTheme.spacing12)
-                        .padding(.vertical, NexusTheme.spacing8)
-                        .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget)
-                        .foregroundStyle(.primary)
-                        .background(NexusTheme.surface, in: Capsule())
-                        .overlay { Capsule().strokeBorder(NexusTheme.border) }
-                        .contentShape(Capsule())
-                }
+                cardButton("全体を表示", action: onFitRoute)
+                cardButton("案内を終了", role: .destructive, action: onEndGuidance)
             }
-            .font(.subheadline.weight(.semibold))
-            .buttonStyle(.nexusPressableCapsule)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(NexusTheme.spacing16)
-        .nexusCard(cornerRadius: NexusTheme.primaryCardCornerRadius, elevation: .level3)
+        .nexusGlassCard()
     }
 
     private func originButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        cardButton(title, action: action)
+    }
+
+    /// glass のカードの中のボタン。ガラスを重ねず、標準の半透明の塗りにする（#269）。
+    private func cardButton(_ title: String, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
+        Button(role: role, action: action) {
             Text(title)
                 .fixedSize(horizontal: false, vertical: true)
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, NexusTheme.spacing12)
-                .padding(.vertical, NexusTheme.spacing8)
-                .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget)
-                .foregroundStyle(Color.accentColor)
-                .background(NexusTheme.tintSurface, in: Capsule())
-                .contentShape(Capsule())
+                .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget - 12)
         }
-        .buttonStyle(.nexusPressableCapsule)
+        .nexusCardButton()
+    }
+}
+
+/// 地図に触ったときに経路の要約を畳んだ1行の帯（#269）。押すと要約を開き直す。案内は続ける。
+struct RouteSummaryCompactView: View {
+    let route: ResolvedRoute
+    let onExpand: () -> Void
+
+    var body: some View {
+        Button(action: onExpand) {
+            HStack(spacing: NexusTheme.spacing8) {
+                Image(systemName: "figure.walk")
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .horizontal) {
+                    Text("\(route.destination.label)へ　\(durationText)・\(distanceText)")
+                    Text("\(route.destination.label)へ")
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up")
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.primary)
+            .padding(.horizontal, NexusTheme.spacing16)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .nexusFloatingGlass(in: Capsule(), interactive: true)
+        .accessibilityLabel("\(route.destination.label)への経路、\(RouteAccessibilityText.walkingDuration(route))、\(RouteAccessibilityText.distance(route))")
+        .accessibilityHint("経路の詳細を開きます")
+    }
+
+    private var durationText: String {
+        RouteSummaryFormatter.formatWalkingDuration(seconds: route.totalEstimatedSeconds)
+    }
+
+    private var distanceText: String {
+        RouteSummaryFormatter.formatDistance(meters: route.totalDistanceMeters)
     }
 }
 
@@ -117,16 +141,12 @@ struct ActiveRouteBannerView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onReturn) {
                 Text("経路へ戻る")
-                    .padding(.horizontal, NexusTheme.spacing12)
-                    .frame(minHeight: NexusTheme.minimumTapTarget)
-                    .foregroundStyle(Color.accentColor)
-                    .background(NexusTheme.tintSurface, in: Capsule())
             }
-            .buttonStyle(.nexusPressableCapsule)
+            .nexusCardButton()
         }
         .font(.subheadline.weight(.semibold))
         .padding(NexusTheme.spacing12)
-        .nexusCard(cornerRadius: NexusTheme.cardCornerRadius, elevation: .level2)
+        .nexusGlassCard(cornerRadius: NexusTheme.primaryCardCornerRadius)
     }
 }
 
