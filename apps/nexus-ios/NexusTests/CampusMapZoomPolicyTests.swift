@@ -60,17 +60,34 @@ final class CampusMapZoomPolicyTests: XCTestCase {
 
         XCTAssertEqual(
             pins.filter { CampusMapZoomPolicy.showsPin($0, at: .overview, focusedSpotID: nil) }.map(\.id),
-            ["mb", "campus_lm_001"]
+            ["campus_lm_001"]
         )
         XCTAssertFalse(CampusMapZoomPolicy.showsPinName(building, at: .overview, focusedSpotID: nil))
         XCTAssertTrue(CampusMapZoomPolicy.showsPinName(landmark, at: .overview, focusedSpotID: nil))
     }
 
-    func testDetailShowsEveryPinWithItsName() {
-        for pin in [room, building, landmark] {
+    func testDetailShowsRoomAndLandmarkPinsWithTheirNames() {
+        for pin in [room, landmark] {
             XCTAssertTrue(CampusMapZoomPolicy.showsPin(pin, at: .detail, focusedSpotID: nil), pin.id)
             XCTAssertTrue(CampusMapZoomPolicy.showsPinName(pin, at: .detail, focusedSpotID: nil), pin.id)
         }
+    }
+
+    /// 建物のラベルが同じ名前で地点を表す建物は、どの縮尺でもピンを出さない。選べばピンが出る（#266）。
+    func testBuildingNamedByItsLabelHasNoPinUnlessFocused() {
+        XCTAssertTrue(CampusMapZoomPolicy.isRepresentedByBuildingLabel(building))
+        for level in [CampusMapZoomPolicy.Level.overview, .detail] {
+            XCTAssertFalse(CampusMapZoomPolicy.showsPin(building, at: level, focusedSpotID: nil))
+            XCTAssertTrue(CampusMapZoomPolicy.showsPin(building, at: level, focusedSpotID: building.spotID))
+        }
+    }
+
+    /// 経路を表示している間は、選択中の地点のほかはピンを出さない（#266）。
+    func testRouteHidesEveryPinExceptTheFocusedOne() {
+        for pin in [room, building, landmark] {
+            XCTAssertFalse(CampusMapZoomPolicy.showsPin(pin, at: .detail, focusedSpotID: nil, isRouteActive: true), pin.id)
+        }
+        XCTAssertTrue(CampusMapZoomPolicy.showsPin(landmark, at: .overview, focusedSpotID: landmark.spotID, isRouteActive: true))
     }
 
     /// 建物のラベルで地点名が読めない（ラベルが無い・名前が違う）建物のピンは、地点名を省かない
@@ -84,6 +101,8 @@ final class CampusMapZoomPolicyTests: XCTestCase {
             isNamedByBuildingLabel: false
         )
 
+        XCTAssertFalse(CampusMapZoomPolicy.isRepresentedByBuildingLabel(unlabeled))
+        XCTAssertTrue(CampusMapZoomPolicy.showsPin(unlabeled, at: .overview, focusedSpotID: nil))
         XCTAssertTrue(CampusMapZoomPolicy.showsPinName(unlabeled, at: .overview, focusedSpotID: nil))
     }
 
