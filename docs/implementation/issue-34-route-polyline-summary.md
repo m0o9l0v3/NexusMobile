@@ -1,5 +1,7 @@
 # Issue #34　経路ポリラインと徒歩の目安
 
+> **2026-12-11 追記（#269）**：案内中の経路カードは Apple のマップにならって組み直し、「出発地を変更」「現在地から再計算」「全体を表示」のボタンをなくした（オーナー決定）。以下は当時の実装記録。
+
 ## 地図に表示するまで
 
 Map と経路探索は同じ `PinnedBundleSource` を読む。構成は `RoutingEngine` → `BundleRouteSolver` → `RouteRequestStore` → `MapSurfaceContext` → `MapKitMapSurfaceView`。下部の `RouteSummaryCardView` は同じ `ResolvedRoute` をストアから受け取る。

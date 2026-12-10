@@ -20,11 +20,11 @@ struct SpotEventSectionView: View {
                         .font(.subheadline.weight(.semibold))
                     Text("表示中の公開データに、このイベントはありません。")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                 }
             } icon: {
                 Image(systemName: "calendar.badge.exclamationmark")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(NexusTheme.spacing12)
@@ -48,7 +48,7 @@ struct SpotEventSectionView: View {
             if let descriptionText = detail.descriptionText {
                 Text(descriptionText)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -75,7 +75,7 @@ private struct SpotEventSlotRow: View {
                 if let modeText = slot.modeText {
                     Text(modeText)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                 }
 
                 // 中止の枠も残し、中止と分かるようにする（EV-O1）。色だけに頼らず文字で示す。
@@ -96,7 +96,7 @@ private struct SpotEventSlotRow: View {
                 venueLayout {
                     Label(venueText(venue), systemImage: "mappin.and.ellipse")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
 

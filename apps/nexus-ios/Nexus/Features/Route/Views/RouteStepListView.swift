@@ -13,15 +13,17 @@ struct RouteStepsSectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: NexusTheme.spacing8) {
             Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                    expandedRouteID = isExpanded ? nil : routeID.uuidString
-                }
+                // @SceneStorage への書き込みには withAnimation が乗らないため、アニメーションは
+                // `RouteSummaryCardView` が同じ値を見張って付ける（#269）。
+                expandedRouteID = isExpanded ? nil : routeID.uuidString
             } label: {
                 HStack(spacing: NexusTheme.spacing8) {
                     Text("屋外のステップ（\(steps.count)件）")
                         .monospacedDigit()
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    // 向きは記号を差し替えず回して切り替える（#269）。
+                    Image(systemName: "chevron.down")
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
                         .accessibilityHidden(true)
                 }
                 .font(.subheadline.weight(.semibold))
@@ -35,18 +37,21 @@ struct RouteStepsSectionView: View {
             .accessibilityHint(isExpanded ? "タップしてステップ一覧を閉じます" : "タップしてステップ一覧を開きます")
 
             if isExpanded {
-                if typeSize.isAccessibilitySize {
-                    rows
-                } else {
-                    ViewThatFits(in: .vertical) {
-                        rows.fixedSize(horizontal: false, vertical: true)
-                        ScrollView { rows }
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        rows
+                    } else {
+                        RouteFittingScrollView(maxHeight: 220, revealsFromZero: true) { rows }
                     }
-                    .frame(maxHeight: 220)
                 }
+                // 一覧は高さ 0 から広げて引き出すように現し（`revealsFromZero`）、行は薄く現す。
+                // 上から滑らせると見出しに一瞬重なるため、動かさない（#269）。
+                .transition(.opacity)
             }
         }
-        .nexusPanel()
+        .clipped()
+        // 経路のカード（glass）の中の欄なので、ガラスを重ねず半透明の塗りにする（#269）。
+        .nexusPanel(NexusTheme.glassGroupedFill, cornerRadius: 20)
         .onChange(of: routeID) { previous, _ in
             if expandedRouteID == previous.uuidString { expandedRouteID = nil }
         }

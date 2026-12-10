@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// メイン地図画面の下部に常時表示する国土地理院の出典表示（E1-4 改訂4 K-3 §4.2、M1 v1.0 仕様決定 テーマ2）。
+/// メイン地図画面の下部に出す国土地理院の出典表示（E1-4 改訂4 K-3 §4.2、M1 v1.0 仕様決定 テーマ2）。
+///
+/// Apple の「法律に基づく情報」と同じく、枠を付けない小さな文字にする（#269）。地図の上で読めるよう、
+/// 背景色の淡い縁取り（影）を付ける。検索欄で地図が覆われている間は `MapKitMapSurfaceView` が出さない。
 ///
 /// `MapKitMapSurfaceView` の `.safeAreaInset(edge: .bottom)` として配置することで、
 /// MapKit が Apple Maps のロゴと「Legal（法律に基づく情報）」表記を本部品の直上へ自動で退避し、
@@ -41,20 +44,15 @@ struct MapGSIAttributionView: View {
                 .allowsTightening(true)
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
-                .padding(.horizontal, NexusTheme.spacing8)
-                .padding(.vertical, NexusTheme.spacing4)
-                .background(NexusTheme.cardSurface, in: RoundedRectangle(cornerRadius: NexusTheme.spacing8, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: NexusTheme.spacing8, style: .continuous)
-                        .stroke(NexusTheme.border, lineWidth: 1)
-                }
-                .nexusElevation(.level1)
+                // 地図の色の上でも読めるよう、背景色の縁取りを重ねる（枠やカードにはしない）。
+                .shadow(color: Color(.systemBackground), radius: 1)
+                .shadow(color: Color(.systemBackground).opacity(0.8), radius: 3)
             Spacer(minLength: 0)
         }
         .padding(.leading, NexusTheme.spacing16)
         .padding(.trailing, trailingPadding)
-        .padding(.top, NexusTheme.spacing4)
-        .padding(.bottom, NexusTheme.spacing12)
+        .padding(.top, 2)
+        .padding(.bottom, NexusTheme.spacing8)
         // 地図のドラッグ・ピン選択や Apple Maps の Legal タップを妨げない。VoiceOver にはそのまま読み上げる。
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)

@@ -125,7 +125,7 @@ Q5-2 は「承認番号及び出所の明示の文言については、必ず明
 
 | 場所 | 何を書くか | 今の状態 |
 |---|---|---|
-| iOS の地図の画面 `apps/nexus-ios/Nexus/Features/Map/Views/MapKitMapSurfaceView.swift`（`Map(...)` は 52 行目、`.mapStyle` は 97 行目） | 地図を表示している間見える短い表示（§4.1）。Apple の地図の「Legal」表示を隠さない位置に置く | **反映済み**（`MapGSIAttributionView`。地図表示中だけ下部に常時表示。字句を省略記号で切らず、幅や文字サイズに応じて折り返す） |
+| iOS の地図の画面 `apps/nexus-ios/Nexus/Features/Map/Views/MapKitMapSurfaceView.swift`（`Map(...)` は 52 行目、`.mapStyle` は 97 行目） | 地図を表示している間見える短い表示（§4.1）。Apple の地図の「Legal」表示を隠さない位置に置く | **反映済み**（`MapGSIAttributionView`。地図が見えている間、下部に枠を付けない小さな文字で表示する。検索欄を開いて地図の大半が覆われている間だけ隠す（2026-12-11 オーナー決定、#269）。字句を省略記号で切らず、幅や文字サイズに応じて折り返す） |
 | iOS の経路プレビューのミニ地図 `apps/nexus-ios/Nexus/Features/Route/Views/RoutePreviewSheet.swift` | 地図の画面と同じ短い表示 | **反映済み** |
 | iOS の情報の画面 | §4.1 の全文（案内タブ「このアプリについて」） | **反映済み**（`BundledGuidanceCatalog` の `about`） |
 | リポジトリの README（派生 GeoJSON を置くとき） | §4.1 の日本語と英語 | 派生 GeoJSON を置くときに足す |

@@ -50,6 +50,38 @@ extension View {
     }
 }
 
+extension View {
+    /// 地図の上に浮く下部カード（経路の要約・地点詳細）の Liquid Glass 外観（#269）。
+    ///
+    /// カードは地図の上に浮く操作の層（functional layer）なので glass にする。中のボタンはガラスを重ねず、
+    /// `nexusCardButton` の半透明の塗りにする（glass on glass を避ける、WWDC25 219）。
+    /// 角の形は `containerShape` で子へ渡し、中の要素を同心の角にできるようにする。
+    func nexusGlassCard(cornerRadius: CGFloat = NexusTheme.mapCardCornerRadius) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return self
+            .nexusFloatingGlass(in: shape)
+            .containerShape(shape)
+    }
+
+    /// glass のカードの中のボタン（#269）。iOS 標準の塗りのボタン（`.bordered` / `.borderedProminent`）を
+    /// カプセルで使う。iOS 26 以降ではガラスの上で背景になじむ半透明の塗りになる。
+    /// 主操作だけ `prominent`（アクセントの塗り）にする。
+    @ViewBuilder
+    func nexusCardButton(prominent: Bool = false) -> some View {
+        if prominent {
+            self
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+        } else {
+            self
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+        }
+    }
+}
+
 /// iOS 26 の `GlassEffectContainer` の互換ラッパー。
 struct NexusGlassContainer<Content: View>: View {
     let spacing: CGFloat?

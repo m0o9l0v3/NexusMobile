@@ -31,3 +31,25 @@ extension EnvironmentValues {
         set { self[MapContentRetryHandlerKey.self] = newValue }
     }
 }
+
+/// 地図そのもの（ピン・建物以外）への操作（#269）。Map タブが検索欄やカードを畳む・閉じるのに使う。
+enum MapBackgroundInteraction: Equatable, Sendable {
+    /// ピンにも建物にも当たらない所をタップした。
+    case tapOutsideSpots
+    /// 利用者が地図を動かした・拡大縮小した。
+    case userMovedCamera
+}
+
+struct MapBackgroundInteractionHandlerKey: EnvironmentKey {
+    static let defaultValue: @MainActor (MapBackgroundInteraction) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var mapBackgroundInteractionHandler: @MainActor (MapBackgroundInteraction) -> Void {
+        get { self[MapBackgroundInteractionHandlerKey.self] }
+        set { self[MapBackgroundInteractionHandlerKey.self] = newValue }
+    }
+
+    /// 地図の大半が検索欄などに覆われていて、出典の短い表示を隠してよいとき true（#269）。
+    @Entry var mapIsCoveredByPanel = false
+}

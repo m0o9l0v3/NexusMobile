@@ -28,12 +28,17 @@ struct MapKitMapSurfaceView: View {
     @State private var lastCamera: MapCamera?
     /// 表示中のカメラの距離（m）。寄れる限りまで寄ったかを判定するのに使う。
     @State private var cameraDistance: Double?
+    /// 経路に合わせたあと、利用者が地図を動かした・拡大縮小したか。動かしたあとは、カードの高さの
+    /// 変化などによる自動の合わせ直しをしない（利用者の操作を打ち消さない、PR #270 のレビュー）。
+    @State private var userMovedCameraSinceRouteFit = false
 
     @ScaledMetric(relativeTo: .caption2) private var markerLabelClearance = NexusTheme.spacing12
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mapOverlayInsets) private var overlayInsets
     @Environment(\.mapSpotSelectionHandler) private var selectSpotHandler
+    @Environment(\.mapBackgroundInteractionHandler) private var backgroundInteractionHandler
+    @Environment(\.mapIsCoveredByPanel) private var isCoveredByPanel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(CurrentLocationStore.self) private var currentLocation: CurrentLocationStore?
 
@@ -74,7 +79,8 @@ struct MapKitMapSurfaceView: View {
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             // 折り返しやステップの展開で地図に使える高さが変わったら、両端を収め直す。
-            if context.activeRoute != nil, context.focusedSpotID == nil { fitRoute() }
+            // 利用者が地図を動かしたあと（地図に触って要約を畳んだときなど）は収め直さない。
+            if emphasizesRoute, context.focusedSpotID == nil, !userMovedCameraSinceRouteFit { fitRoute() }
         }
         // AX では大きくなる目的地ラベルの分もカメラの上側に確保する。
         .safeAreaPadding(.top, emphasizesRouteMarkers ? markerLabelClearance : 0)
@@ -89,10 +95,13 @@ struct MapKitMapSurfaceView: View {
                     .background(NexusTheme.cardSurface, in: RoundedRectangle(cornerRadius: NexusTheme.spacing8))
             }
         }
-        // 地図表示中は下部に国土地理院の出典（承認条件(1) の明示字句を含む）を常時表示する（K-3 §4.2）。
+        // 地図が見えている間は下部に国土地理院の出典（承認条件(1) の明示字句を含む）を表示する（K-3 §4.2）。
+        // 検索欄を開いて地図の大半が覆われている間だけ隠す（#269）。
         // safeAreaInset で配置することで Apple Maps のロゴ・Legal 表記が自動的に本表示の上側へ退避する。
         .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
-            MapGSIAttributionView(reservesCurrentLocationButtonSpace: currentLocation != nil)
+            if !isCoveredByPanel {
+                MapGSIAttributionView(reservesCurrentLocationButtonSpace: currentLocation != nil)
+            }
         }
         .safeAreaPadding(.top, overlayInsets.top)
         .safeAreaPadding(.bottom, overlayInsets.bottom)
@@ -163,6 +172,11 @@ struct MapKitMapSurfaceView: View {
             visibleLatitudeDelta = context.region.span.latitudeDelta
             cameraDistance = context.camera.distance
             lastCamera = context.camera
+            // 利用者の操作が終わったら、同じ位置をアプリの位置として置き直す。positionedByUser が true のままだと、
+            // 次の操作で値が変わらず、検索欄を閉じる・要約を畳むための通知が届かない（PR #270 のレビュー）。
+            if position.positionedByUser {
+                position = .camera(context.camera)
+            }
 #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-NexusMapCameraLog") {
                 print("NexusMapCamera distance=\(context.camera.distance) latDeltaM=\(context.region.span.latitudeDelta * 111_320) rectH=\(context.rect.size.height)")
@@ -172,7 +186,9 @@ struct MapKitMapSurfaceView: View {
         // 利用者が動かした・拡大縮小した（MapKit が positionedByUser の位置に置き換える）。追従を止める（決定 3-a）。
         .onChange(of: position.positionedByUser) { _, positionedByUser in
             if positionedByUser {
+                userMovedCameraSinceRouteFit = true
                 currentLocation?.userMovedCamera()
+                backgroundInteractionHandler(.userMovedCamera)
             }
         }
         // 追従を始めたら、利用者が先に動かした位置を同じ位置のままアプリの位置として置き直す。
@@ -233,8 +249,15 @@ struct MapKitMapSurfaceView: View {
     }
 
     /// 大きな文字で案内中は始終点のラベルを優先する。地点ピンの操作と読み上げ名は保持する。
+    /// 案内の画面を出している（経路を案内中で、通常の地図に戻していない）。ほかのピンを隠し建物名を薄くする（#269）。
+    private var emphasizesRoute: Bool {
+        context.activeRoute != nil && !context.isRouteMinimized
+    }
+
+    /// 大きな文字で案内の画面を出している間は始終点のラベルを優先する。「地図に戻る」で通常の地図に
+    /// 戻したときは強調せず、建物名とピンを通常どおり出す（PR #270 のレビュー）。
     private var emphasizesRouteMarkers: Bool {
-        typeSize.isAccessibilitySize && context.activeRoute != nil && context.focusedSpotID == nil
+        typeSize.isAccessibilitySize && emphasizesRoute && context.focusedSpotID == nil
     }
 
     private struct RouteCameraTrigger: Equatable {
@@ -295,6 +318,7 @@ struct MapKitMapSurfaceView: View {
         guard let route = context.activeRoute,
               let region = CampusMapRouteCamera.region(for: route, reservesSpaceAboveMarkers: context.focusedSpotID == nil)
         else { return }
+        userMovedCameraSinceRouteFit = false
         currentLocation?.cameraMovedToSpot()
         setCamera(region)
     }
@@ -350,7 +374,7 @@ struct MapKitMapSurfaceView: View {
         let level = zoomLevel
         return content.pins.filter {
             CampusMapZoomPolicy.showsPin($0, at: level, focusedSpotID: context.focusedSpotID,
-                                         isRouteActive: context.activeRoute != nil)
+                                         isRouteActive: emphasizesRoute)
         }
     }
 
@@ -369,7 +393,7 @@ struct MapKitMapSurfaceView: View {
     /// 経路を表示している間は薄くして、経路の線と始終点を目立たせる。
     @ViewBuilder
     private func buildingLabel(_ name: String, spotID: CanonicalSpotID?) -> some View {
-        let isDimmed = context.activeRoute != nil
+        let isDimmed = emphasizesRoute
         let text = Text(name)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.primary)
@@ -394,7 +418,7 @@ struct MapKitMapSurfaceView: View {
     }
 
     /// 地図の建物をタップした。形を数 m 広げて判定し、その建物の Spot を選ぶ（`CampusMapHitTest`）。
-    /// どの建物にも当たらなければ何もしない（選択は解かない）。
+    /// どの建物にも当たらなければ、地図そのものへのタップとして Map タブへ伝える（#269）。
     private func selectBuilding(at location: CGPoint, proxy: MapProxy) {
         guard let tapped = proxy.convert(location, from: .local) else { return }
         // 指の大きさに当たる長さ（m）を、タップした位置の縮尺から測る。
@@ -410,6 +434,8 @@ struct MapKitMapSurfaceView: View {
             toleranceMeters: CampusMapHitTest.toleranceMeters(metersPerPoint: metersPerPoint)
         ) {
             selectSpot(spotID)
+        } else {
+            backgroundInteractionHandler(.tapOutsideSpots)
         }
     }
 
