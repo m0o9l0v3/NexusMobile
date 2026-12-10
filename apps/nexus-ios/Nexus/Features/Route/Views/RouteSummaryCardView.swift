@@ -14,6 +14,11 @@ struct RouteSummaryCardView: View {
     /// glass の面を自分で描くか。`RouteSummaryPanel` の中ではパネルが描くので false。
     var drawsBackground = true
 
+    /// `RouteStepsSectionView` と同じ開閉の記憶。変わったらカード全体（行の出現・下のボタンの移動）を
+    /// 同じばねで動かす（#269）。@SceneStorage の変更には withAnimation が乗らないため、ここで見張る。
+    @SceneStorage("route.expandedOutdoorStepsRequestID") private var expandedStepsRouteID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: NexusTheme.spacing16) {
             header
@@ -38,6 +43,7 @@ struct RouteSummaryCardView: View {
         .padding(.horizontal, NexusTheme.spacing16)
         .padding(.top, headerDrag == nil ? NexusTheme.spacing16 : NexusTheme.spacing8)
         .padding(.bottom, NexusTheme.spacing16)
+        .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: expandedStepsRouteID)
         .modifier(GlassCardIfNeeded(enabled: drawsBackground))
     }
 
@@ -197,9 +203,6 @@ struct RouteSummaryCompactView: View {
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.up")
-                        .font(.footnote.weight(.semibold))
-                        .accessibilityHidden(true)
                 }
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()

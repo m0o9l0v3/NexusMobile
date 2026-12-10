@@ -20,7 +20,7 @@ struct RouteSummaryPanel<Full: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// 引いている間の縦の移動量（下向きが正）。引いていないときは nil。指を離す・操作が中断されると
     /// 自動で nil に戻り、そのときの高さからばねで落ち着く。
-    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.35, dampingFraction: 0.86)))
+    @GestureState(resetTransaction: Transaction(animation: NexusTheme.panelSpring))
     private var dragTranslation: CGFloat?
     @State private var fullHeight: CGFloat = 0
     @State private var compactHeight: CGFloat = 56
@@ -33,7 +33,9 @@ struct RouteSummaryPanel<Full: View>: View {
         RouteSummaryRevealLayout(visibleHeight: height, contentMaxHeight: maximumFullHeight) {
             ZStack(alignment: .top) {
                 full(drag)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                    // 中身の高さが変わったら（ステップ一覧の開閉など）、中身と同じばねで面の高さを追いかける。
+                    // 一気に変えると、中身は広がっているのに面だけ跳んで、画面が切り替わったように見える。
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { updateFullHeight($0) }
                     .opacity(fullOpacity(progress))
                     // 触れる対象は確定した状態で切り替える（引いている途中で切り替えると操作が途切れる）。
                     .allowsHitTesting(!isCollapsed)
@@ -98,8 +100,16 @@ struct RouteSummaryPanel<Full: View>: View {
             }
     }
 
+    private func updateFullHeight(_ height: CGFloat) {
+        guard fullHeight > 0, dragTranslation == nil, !reduceMotion else {
+            fullHeight = height
+            return
+        }
+        withAnimation(NexusTheme.panelSpring) { fullHeight = height }
+    }
+
     private func animateCollapsed(_ collapsed: Bool) {
-        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86)) {
+        withAnimation(reduceMotion ? nil : NexusTheme.panelSpring) {
             setCollapsed(collapsed)
         }
     }
@@ -129,5 +139,41 @@ private struct RouteSummaryRevealLayout: Layout {
 
     private func contentProposal(width: CGFloat?) -> ProposedViewSize {
         ProposedViewSize(width: width, height: contentMaxHeight)
+    }
+}
+
+/// 中身が上限に収まる間は中身の高さ、超えたら上限の高さでスクロールする面（#269）。
+///
+/// `ViewThatFits` で「そのまま」と「スクロール」を切り替えると、上限を超えた瞬間に別の部品へ丸ごと
+/// 差し替わり、動きが途切れて画面が切り替わったように見える。ここでは常に同じスクロール面を使い、
+/// 高さだけを中身に合わせてばねで変える。
+struct RouteFittingScrollView<Content: View>: View {
+    let maxHeight: CGFloat?
+    /// 現れたときに高さ 0 から中身の高さまで広げる（引き出すように見せる）。
+    var revealsFromZero = false
+    @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    guard contentHeight > 0 || revealsFromZero, !reduceMotion else {
+                        contentHeight = height
+                        return
+                    }
+                    withAnimation(NexusTheme.panelSpring) { contentHeight = height }
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: fittedHeight)
+    }
+
+    private var fittedHeight: CGFloat? {
+        guard contentHeight > 0 else { return revealsFromZero && !reduceMotion ? 0 : nil }
+        guard let maxHeight else { return contentHeight }
+        return min(contentHeight, maxHeight)
     }
 }

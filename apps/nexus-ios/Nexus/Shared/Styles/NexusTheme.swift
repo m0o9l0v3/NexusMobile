@@ -30,6 +30,9 @@ enum NexusTheme {
     static let mapCardCornerRadius: CGFloat = 28
     /// glass のカードの中の欄（行き先・ステップなど）の塗り。ガラスを重ねず、半透明の塗りで区切る（#269）。
     static let glassGroupedFill = Color.primary.opacity(0.07)
+    /// 地図の上のカード・パネルの出し入れや高さの変化に共通で使うばねの動き（#269）。
+    /// 中身の広がりとパネルの高さを同じ動きで揃え、切り替わりを途切れなく見せる。
+    static let panelSpring = Animation.spring(response: 0.38, dampingFraction: 0.86)
     /// タブバーから伸びる下のシートと画面の端（左右・下）の間。
     static let attachedSheetMargin: CGFloat = 8
 

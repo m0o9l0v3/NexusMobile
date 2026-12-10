@@ -96,7 +96,9 @@ struct MapRootView: View {
             if !store.isSearchActive {
                 detailContent
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        if !isDraggingRouteSummary { summaryHeight = height }
+                        // 地図の余白もカードと同じばねで動かし、地図が跳ばないようにする（#269）。
+                        guard !isDraggingRouteSummary else { return }
+                        withAnimation(reduceMotion ? nil : NexusTheme.panelSpring) { summaryHeight = height }
                     }
                     .accessibilitySortPriority(80)
                     .transition(.opacity)
@@ -107,7 +109,9 @@ struct MapRootView: View {
         .padding(.bottom, NexusTheme.spacing16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentLocation?.showsOffCampusNotice)
-        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: isRouteSummaryCollapsed)
+        .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: isRouteSummaryCollapsed)
+        .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: detailCardKey)
+        .animation(reduceMotion ? nil : NexusTheme.panelSpring, value: routeStore.activeRoute?.requestID)
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.isSearchActive)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         // 前面で確定した寸法を背面の地図にだけ渡す。地図の余白は前面の計測に参加しない。
@@ -150,7 +154,7 @@ struct MapRootView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(hidesTabBar ? .hidden : .visible, for: .tabBar)
         .onChange(of: routeStore.activeRoute != nil, initial: true) { _, isGuiding in
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+            withAnimation(reduceMotion ? nil : NexusTheme.panelSpring) {
                 hidesTabBar = isGuiding
             }
         }
@@ -224,8 +228,16 @@ struct MapRootView: View {
         return routeStore.lastOutcome
     }
 
-    @ViewBuilder
     private var detailContent: some View {
+        // 下部のカードは下から滑り込み、閉じるときは下へ抜ける（#269）。Group の中の各カードに付く。
+        Group {
+            switchedDetailContent
+        }
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+
+    @ViewBuilder
+    private var switchedDetailContent: some View {
         switch store.detailState {
         case .none:
             if let route = routeStore.activeRoute {
@@ -250,10 +262,8 @@ struct MapRootView: View {
                         drawsBackground: false
                     )
                     // 上限の高さに収まれば自然な高さ、収まらなければ中でスクロールする。
-                    ViewThatFits(in: .vertical) {
-                        summary.fixedSize(horizontal: false, vertical: true)
-                        ScrollView { summary }
-                    }
+                    // 差し替えずに同じ面の高さを変えるので、ステップを開いても途切れない（#269）。
+                    RouteFittingScrollView(maxHeight: maximumSummaryHeight) { summary }
                 }
             }
 
@@ -310,6 +320,17 @@ struct MapRootView: View {
             dismissibleStatus(message: message) {
                 Task { await store.retryDetail() }
             }
+        }
+    }
+
+    /// 下部のカードの種類と地点。変わったときにカードの出し入れをアニメーションにする。
+    private var detailCardKey: String {
+        switch store.detailState {
+        case .none: return routeStore.activeRoute == nil ? "none" : "route"
+        case .loading(let id): return "loading:\(id.rawValue)"
+        case .loaded(let p), .saved(let p, _): return "detail:\(p.summary.canonicalSpotID.rawValue)"
+        case .unknown(let id): return "unknown:\(id.rawValue)"
+        case .failed(let id, _): return "failed:\(id.rawValue)"
         }
     }
 
