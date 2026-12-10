@@ -107,9 +107,14 @@ struct RouteSummaryCardView: View {
         .background(NexusTheme.glassGroupedFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
+    /// 行き先の欄の読み上げ。画面に出している屋内区間と階も読む（PR #270 のレビュー）。
     private var destinationAccessibilityLabel: String {
         var parts = ["\(route.destination.label)への経路"]
         if let name = route.origin.displayName { parts.append("出発地、\(name)") }
+        if route.hasIndoorSteps {
+            let floors = route.traversedFloorLabels.joined(separator: "、")
+            parts.append(floors.isEmpty ? "屋内区間あり" : "屋内区間あり、\(floors)")
+        }
         return parts.joined(separator: "、")
     }
 }

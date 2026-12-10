@@ -28,6 +28,9 @@ struct MapKitMapSurfaceView: View {
     @State private var lastCamera: MapCamera?
     /// 表示中のカメラの距離（m）。寄れる限りまで寄ったかを判定するのに使う。
     @State private var cameraDistance: Double?
+    /// 経路に合わせたあと、利用者が地図を動かした・拡大縮小したか。動かしたあとは、カードの高さの
+    /// 変化などによる自動の合わせ直しをしない（利用者の操作を打ち消さない、PR #270 のレビュー）。
+    @State private var userMovedCameraSinceRouteFit = false
 
     @ScaledMetric(relativeTo: .caption2) private var markerLabelClearance = NexusTheme.spacing12
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -76,7 +79,8 @@ struct MapKitMapSurfaceView: View {
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             // 折り返しやステップの展開で地図に使える高さが変わったら、両端を収め直す。
-            if emphasizesRoute, context.focusedSpotID == nil { fitRoute() }
+            // 利用者が地図を動かしたあと（地図に触って要約を畳んだときなど）は収め直さない。
+            if emphasizesRoute, context.focusedSpotID == nil, !userMovedCameraSinceRouteFit { fitRoute() }
         }
         // AX では大きくなる目的地ラベルの分もカメラの上側に確保する。
         .safeAreaPadding(.top, emphasizesRouteMarkers ? markerLabelClearance : 0)
@@ -168,6 +172,11 @@ struct MapKitMapSurfaceView: View {
             visibleLatitudeDelta = context.region.span.latitudeDelta
             cameraDistance = context.camera.distance
             lastCamera = context.camera
+            // 利用者の操作が終わったら、同じ位置をアプリの位置として置き直す。positionedByUser が true のままだと、
+            // 次の操作で値が変わらず、検索欄を閉じる・要約を畳むための通知が届かない（PR #270 のレビュー）。
+            if position.positionedByUser {
+                position = .camera(context.camera)
+            }
 #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-NexusMapCameraLog") {
                 print("NexusMapCamera distance=\(context.camera.distance) latDeltaM=\(context.region.span.latitudeDelta * 111_320) rectH=\(context.rect.size.height)")
@@ -177,6 +186,7 @@ struct MapKitMapSurfaceView: View {
         // 利用者が動かした・拡大縮小した（MapKit が positionedByUser の位置に置き換える）。追従を止める（決定 3-a）。
         .onChange(of: position.positionedByUser) { _, positionedByUser in
             if positionedByUser {
+                userMovedCameraSinceRouteFit = true
                 currentLocation?.userMovedCamera()
                 backgroundInteractionHandler(.userMovedCamera)
             }
@@ -244,8 +254,10 @@ struct MapKitMapSurfaceView: View {
         context.activeRoute != nil && !context.isRouteMinimized
     }
 
+    /// 大きな文字で案内の画面を出している間は始終点のラベルを優先する。「地図に戻る」で通常の地図に
+    /// 戻したときは強調せず、建物名とピンを通常どおり出す（PR #270 のレビュー）。
     private var emphasizesRouteMarkers: Bool {
-        typeSize.isAccessibilitySize && context.activeRoute != nil && context.focusedSpotID == nil
+        typeSize.isAccessibilitySize && emphasizesRoute && context.focusedSpotID == nil
     }
 
     private struct RouteCameraTrigger: Equatable {
@@ -306,6 +318,7 @@ struct MapKitMapSurfaceView: View {
         guard let route = context.activeRoute,
               let region = CampusMapRouteCamera.region(for: route, reservesSpaceAboveMarkers: context.focusedSpotID == nil)
         else { return }
+        userMovedCameraSinceRouteFit = false
         currentLocation?.cameraMovedToSpot()
         setCamera(region)
     }
