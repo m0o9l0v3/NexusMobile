@@ -36,6 +36,7 @@ struct MapKitMapSurfaceView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mapOverlayInsets) private var overlayInsets
+    @Environment(\.mapControlsScope) private var controlsScope
     @Environment(\.mapSpotSelectionHandler) private var selectSpotHandler
     @Environment(\.mapBackgroundInteractionHandler) private var backgroundInteractionHandler
     @Environment(\.mapIsCoveredByPanel) private var isCoveredByPanel
@@ -111,7 +112,8 @@ struct MapKitMapSurfaceView: View {
         Map(
             position: $position,
             bounds: CampusMapCameraPolicy.cameraBounds,
-            interactionModes: CampusMapCameraPolicy.interactionModes
+            interactionModes: CampusMapCameraPolicy.interactionModes,
+            scope: controlsScope
         ) {
             // 建物は輪郭線を描かず、半透明の塗りだけにする（改訂4 §6・H-3・H-4 A）。輪郭線は Apple の建物との
             // 数 m のずれを見せてしまう。塗りは通信断でも形が見えるよう常に描く。
@@ -229,9 +231,14 @@ struct MapKitMapSurfaceView: View {
         .onChange(of: RouteCameraTrigger(routeID: context.activeRoute?.requestID, fitRevision: context.routeCameraFitRevision)) {
             fitRoute()
         }
+        // コンパスと縮尺は既定の位置（右上・左上）に置くと検索欄の下に入るため、地図には出さない（#274）。
+        // `MapRootView` が `mapControlsScope` で取り出し、検索欄の下・現在地ボタンの上に置く。
+        // scope が無い（プレビューなど）ときだけ既定の位置に出す。
         .mapControls {
-            MapCompass()
-            MapScaleView()
+            if controlsScope == nil {
+                MapCompass()
+                MapScaleView()
+            }
         }
         // 下端はタブバーに隠れるため、検索欄の下に出す（描画面は下端の safe area を無視して置かれる）。
         .overlay(alignment: .topLeading) {

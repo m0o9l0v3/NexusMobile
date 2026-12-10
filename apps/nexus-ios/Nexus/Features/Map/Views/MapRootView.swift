@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 /// マップタブ。Figma `2539:12365`（通常）/ `2563:1628`・`2575:2019`（検索）/ `2639:1550`（地点詳細）。
@@ -21,6 +22,8 @@ struct MapRootView: View {
     /// 案内を続けたまま通常の地図に戻している（#269）。経路のカードを隠してタブバーを戻し、
     /// 上に「案内中」の帯を出す。帯の「経路へ戻る」で案内の画面に戻る。新しい経路・案内の終了で解く。
     @State private var isGuidanceMinimized = false
+    /// 地図のコンパスと縮尺を、地図の外（検索欄の下）に置くための scope（#274）。
+    @Namespace private var mapControlsScope
 
     private var showsGuidanceScreen: Bool {
         routeStore.activeRoute != nil && !isGuidanceMinimized
@@ -88,7 +91,11 @@ struct MapRootView: View {
                 .transition(.opacity)
             }
 
+            // 縦の Spacer は幅を持たないため、右端に置けるよう横いっぱいに広げる。
             Spacer(minLength: 0)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .topTrailing) { mapControls }
+                .accessibilitySortPriority(75)
 
             // 地図（MapKit の描画面）が出ているときだけ。地図データが無い未提供の表示には出さない。
             if let currentLocation, currentLocation.isMapShown {
@@ -138,6 +145,7 @@ struct MapRootView: View {
                     handleMapBackgroundInteraction(interaction)
                 }
                 .environment(\.mapIsCoveredByPanel, store.isSearchActive)
+                .environment(\.mapControlsScope, mapControlsScope)
                 .environment(currentLocation)
                 .environment(\.mapOverlayInsets, EdgeInsets(
                     top: reservesMapSpace ? searchHeight + NexusTheme.spacing8 : 0,
@@ -148,6 +156,8 @@ struct MapRootView: View {
                 ))
                 .accessibilitySortPriority(10)
         }
+        // 背面の地図と前面のコンパス・縮尺を結ぶ（#274）。
+        .mapScope(mapControlsScope)
         .task { await store.loadSavedMetadata() }
         .onChange(of: routeStore.activeRoute?.requestID) {
             isRouteSummaryCollapsed = false
@@ -177,6 +187,37 @@ struct MapRootView: View {
             if let routeOriginStore {
                 ManualRouteOriginSheetView(store: routeOriginStore, recoverExpired: store.recoverExpiredSnapshot)
                     .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+            }
+        }
+    }
+
+    /// 縮尺の幅の上限（#274）。MapScaleView は与えた幅いっぱいに伸びる。
+    private static let mapScaleMaxWidth: CGFloat = 160
+
+    /// 地図のコンパスと縮尺（#274）。MapKit の既定の位置（右上・左上）では検索欄の下に入るため、
+    /// 検索欄・通知の下の空き（`Spacer`）の右上に縦に並べる。下部のカードと現在地ボタンはこの空きの下にある。
+    /// - コンパスは、国土地理院の出典が現在地ボタンのために空けている右の列に入るため、出典と重ならない。
+    /// - 縮尺は右の列より幅を取る（MapKit が字の分の幅を保ち、狭い枠でははみ出す）。AX の大きな文字では
+    ///   出典が何行にもなって空きの左側まで上がってくるため、縮尺は出さない（重ねるより出さないほうを選ぶ）。
+    /// - 空きが足りないとき（AX の大きな文字で通知やカードが高いとき）は、どちらも出さない。
+    /// - 検索欄を開いて地図が覆われている間も出さない（出典と同じ）。
+    /// どちらも MapKit の部品で、回転したとき・拡大縮小している間だけ現れる。
+    @ViewBuilder
+    private var mapControls: some View {
+        if !store.isSearchActive {
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .trailing, spacing: NexusTheme.spacing8) {
+                    MapCompass(scope: mapControlsScope)
+                    if !typeSize.isAccessibilitySize {
+                        // `anchorEdge: .trailing` は枠の左外へ描かれたため、既定（枠の左端から描く）にする。
+                        // 右端の「250 m」などの字は枠の右へ少しはみ出すため、その分を右に空ける。
+                        MapScaleView(scope: mapControlsScope)
+                            .frame(maxWidth: Self.mapScaleMaxWidth)
+                            .padding(.trailing, NexusTheme.spacing16)
+                    }
+                }
+                .padding(.top, NexusTheme.spacing8)
+                Color.clear.frame(width: 0, height: 0)
             }
         }
     }
@@ -454,6 +495,8 @@ struct MapRootView: View {
 extension EnvironmentValues {
     /// MapKit の出典・Legal・カメラに必要な余白。未提供などの状態表示は自身の余白を使う。
     @Entry var mapOverlayInsets = EdgeInsets()
+    /// 地図のコンパス・縮尺を地図の外に置くための scope（#274）。nil なら MapKit の既定の位置に出す。
+    @Entry var mapControlsScope: Namespace.ID? = nil
 }
 
 enum MapCardLayout {
