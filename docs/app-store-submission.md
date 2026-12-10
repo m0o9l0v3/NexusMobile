@@ -161,6 +161,7 @@ This app is an official open-campus guide provided with permission from the scho
    - [x] 測量法第 30 条第 1 項の使用承認を受領した（国地情使 第 652 号、2026-12-09 承認）。条件(1) の字句「測量法に基づく国土地理院長承認（使用）R 8JHs 652」を [`GSIAttribution.swift`](../apps/nexus-ios/Nexus/Shared/Models/GSIAttribution.swift) の `approvalNumber` に反映し、地図の画面・経路プレビュー・「このアプリについて」に表示する（[K-3](decisions/E1-4-r4-k3-gsi-procedure.md) §0）。
    - [ ] 基盤地図情報の最新版を再ダウンロードし（承認の条件(5)）、現地照合の後に [`building-provenance.csv`](../map-data/normalized/building-provenance.csv) の `terms` へ承認の内容を記入する。実機で承認書の字句と照合する（B12・B16）。
    - [ ] 成果品を得たら 1 部提出し、Web 上で公開する場合は URL を国土地理院へ報告する（条件(2)）。JIS X 7115 準拠のメタデータを作る（条件(4)）。
+   - [ ] App Store で公開したら、公開ページの URL を国土地理院へ追って報告する（条件(2)。下書きと手順は [K-3](decisions/E1-4-r4-k3-gsi-procedure.md) §0.2）。
 2. **公開サイトの反映**
    - [x] `/privacy/` を含む `web/` ビルドを本番（`https://www.nexus-app.jp/privacy/`）へデプロイした（2026-11-28、`383eb8f` を反映。`/privacy/` の `no-cache` は NexusInfra #32 で追加。[`web-hosting.md`](web-hosting.md)）。
    - [ ] `/privacy/` をスマホ／PC・ライト／ダークで表示し、崩れがないことを確認する。
