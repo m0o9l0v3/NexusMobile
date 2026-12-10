@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nexus 構内地図データ メタデータ（JIS X 7115 / JMP 2.0 準拠・確定版）
+  根拠: 国土地理院 測量法第30条第1項 使用承認（国地情使 第 652 号 / 承認番号 R 8JHs 652）条件(4)
+-->
+<MD_Metadata xsi:schemaLocation="http://zgate.gsi.go.jp/ch/jmp/ http://zgate.gsi.go.jp/ch/jmp/JMP20.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://zgate.gsi.go.jp/ch/jmp/" xmlns:jmp20="http://zgate.gsi.go.jp/ch/jmp/">
+  <identificationInfo>
+    <MD_DataIdentification>
+      <citation>
+        <title>Nexus 構内地図データ</title>
+        <date>
+          <date>2026-12-10</date>
+          <dateType>001</dateType>
+        </date>
+      </citation>
+      <abstract>オープンキャンパス案内アプリケーションソフト「Nexus」向けに整備した構内地図データ（建物14棟のポリゴン、屋外直結入口13件、構内屋外歩行ネットワーク 有効35ノード・39辺、正門ランドマーク）。国土地理院の基盤地図情報（基本項目）から抽出した既存7棟の外周線と、構内作業データ（EPSG:6680）から変換した新設7棟・屋外歩行ネットワーク・入口を統合し、Nexus MapDataset GeoJSON Schema v2.0.0（WGS 84）として作成した。測量法に基づく国土地理院長承認（使用）R 8JHs 652</abstract>
+      <status>001</status>
+      <descriptiveKeywords>
+        <MD_Keywords>
+          <keyword>Nexus 構内地図データ</keyword>
+          <type>005</type>
+        </MD_Keywords>
+        <MD_Keywords>
+          <keyword>構内地図</keyword>
+          <type>005</type>
+        </MD_Keywords>
+      </descriptiveKeywords>
+      <spatialRepresentationType>001</spatialRepresentationType>
+      <language>
+        <isoCode>jpn</isoCode>
+      </language>
+      <characterSet>004</characterSet>
+      <topicCategory>013</topicCategory>
+      <extent>
+        <geographicElement>
+          <EX_GeographicBoundingBox>
+            <extentTypeCode>1</extentTypeCode>
+            <extentReferenceSystem>
+              <authority>
+                <title>WGS 84</title>
+                <date>
+                  <date>2026-12-10</date>
+                  <dateType>001</dateType>
+                </date>
+              </authority>
+              <code>WGS 84</code>
+            </extentReferenceSystem>
+            <westBoundLongitude>141.61</westBoundLongitude>
+            <eastBoundLongitude>141.63</eastBoundLongitude>
+            <southBoundLatitude>42.77</southBoundLatitude>
+            <northBoundLatitude>42.79</northBoundLatitude>
+          </EX_GeographicBoundingBox>
+          <EX_GeographicDescription>
+            <geographicIdentifier>
+              <code>北海道千歳市（2次メッシュ 644114・644115 の一部）</code>
+            </geographicIdentifier>
+          </EX_GeographicDescription>
+        </geographicElement>
+      </extent>
+    </MD_DataIdentification>
+  </identificationInfo>
+  <dataQualityInfo>
+    <DQ_DataQuality>
+      <scope>
+        <DQ_Scope>
+          <level>005</level>
+        </DQ_Scope>
+      </scope>
+      <lineage>
+        <LI_Lineage>
+          <statement>1. 使用した基本測量成果（原典資料）:
+国土交通省国土地理院「基盤地図情報（基本項目）」2次メッシュ 644114・644115（建築物の外周線 BldA・道路縁 RdEdg、版日付 2026-07-01、添付メタデータ識別子 fmdid:26-0701、地図情報レベル 2500、参照系 JGD2024 / (B, L)）。2026-12-10 時点で 2026-07-01 版が最新版であることを基盤地図情報ダウンロードサービスで確認済み（承認条件(5)）。使用承認: 文書番号 国地情使 第 652 号、申請ID rx2dgcph27_20261128_025127、承認番号 R 8JHs 652、承認日 2026-12-09（測量法第30条第1項）。
+
+2. 作成・加工工程（履歴）:
+(1) tools/map-dataset/fgd-to-geojson.mjs により、基盤地図情報 基本項目 BldA（2026-07-01 版、JGD2024 / (B, L)）の座標並びを GeoJSON [経度, 緯度] へ変換し、既存7棟（ab・aptr・ar・dh・lbh・mb・ptb、すべて orgGILvl=2500）の外周線を抽出した。既存構内建物データとの面積重なり（IoU 0.951〜1.000）および入口ノードとの位置整合（全6棟の入口ノードがポリゴン外側 0.19〜4.06 m に位置）を確認した。
+(2) 新設7棟（amh・ctc_main・ctc2・dvh・hgr_a・hgr_b・sab）、構内屋外歩行ネットワーク（有効35ノード campus_n_001〜040［5点 retired 除く］、有効39辺 campus_e_001〜047［8本 retired 除く］）、および屋外直結13棟の入口アプローチ点については、2026-12-10 のオーナー判断により構内作業データ（構内歩行ネットワーク.gpkg、EPSG:6680）を正のデータとして採用し、EPSG:6680 から WGS 84（EPSG:4326）へ座標変換した。Google マップ由来ピン（旧 mb_ent_001）は撤去し、campus_n_008 の座標へ置換した。
+(3) JGD2024 の緯度経度を WGS 84 と同一値として扱う日本の慣行に従い、tools/map-dataset/src/geometry.mjs により全座標を小数6桁へ丸め、Polygon の外環を反時計回り・内環を時計回りへ正規化した。歩行辺の端点は接続先ノード座標と厳密一致させ、距離（distance_m、0.1 m 単位）は局所 ENU（tools/map-dataset/src/transform.mjs）で算出（EPSG:6680 原値との最大差 0.1 m）、標準徒歩所要秒数（estimated_seconds）は通常歩道 80 m/分・階段（campus_e_025）0.8 m/秒で算出した。
+(4) tools/map-dataset/src/validate.mjs により Nexus MapDataset GeoJSON Schema v2.0.0（JSON Schema Draft 2020-12）および参照整合・予約ID非衝突検証を実施し、エラー0件・警告0件で合格した。正門（campus_n_001）から通常歩行（39辺）・車いす通行可（38辺、階段 campus_e_025 除外）の両条件で全35有効ノードへの到達性を確認した。
+
+3. 品質・精度・制約:
+- 既存7棟の位置精度は基盤地図情報（地図情報レベル 2500、位置の標準偏差 1.75 m 以内とされる）に従う。
+- 新設7棟および屋外歩行ネットワークは時間制約により追加の現地測量（第2回現地測量）を行わず既存構内作業データを採用したため、独立測量による相対・絶対精度の数値検証は未実施である。各棟の出典区分は map-data/normalized/building-provenance.csv に記録している。</statement>
+        </LI_Lineage>
+      </lineage>
+    </DQ_DataQuality>
+  </dataQualityInfo>
+  <distributionInfo>
+    <MD_Distribution>
+      <distributionFormat>
+        <MD_Format>
+          <name>GeoJSON (RFC 7946)</name>
+          <version>2016</version>
+        </MD_Format>
+        <MD_Format>
+          <name>Nexus MapDataset GeoJSON Schema</name>
+          <version>2.0.0</version>
+        </MD_Format>
+      </distributionFormat>
+    </MD_Distribution>
+  </distributionInfo>
+  <referenceSystemInfo>
+    <MD_ReferenceSystem>
+      <referenceSystemIdentifier>
+        <authority>
+          <title>NGA / EPSG:4326</title>
+          <date>
+            <date>2026-12-10</date>
+            <dateType>001</dateType>
+          </date>
+        </authority>
+        <code>WGS 84</code>
+      </referenceSystemIdentifier>
+    </MD_ReferenceSystem>
+  </referenceSystemInfo>
+  <fileIdentifier>nexus-campus-map-2026-12-10</fileIdentifier>
+  <language>
+    <isoCode>jpn</isoCode>
+  </language>
+  <characterSet>004</characterSet>
+  <hierarchyLevel>005</hierarchyLevel>
+  <contact>
+    <organisationName>Nexus 開発・運用チーム</organisationName>
+    <contactInfo>
+      <onlineResource>
+        <linkage>https://www.nexus-app.jp/</linkage>
+      </onlineResource>
+    </contactInfo>
+    <role>007</role>
+  </contact>
+  <dateStamp>2026-12-10</dateStamp>
+  <metadataStandardName>JMP</metadataStandardName>
+  <metadataStandardVersion>2.0</metadataStandardVersion>
+</MD_Metadata>
