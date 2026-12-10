@@ -7,8 +7,12 @@ struct RouteSummaryCardView: View {
     let onEndGuidance: () -> Void
     var onChangeOrigin: (() -> Void)? = nil
     var onRecalculate: (() -> Void)? = nil
-    /// 上部のつまみと見出しを下へ引いたときに1行の帯へ畳む（#269）。nil ならつまみを出さない。
+    /// 上部のつまみと見出しを下へ引く操作（#269）。`RouteSummaryPanel` の中で使う。nil ならつまみを出さない。
+    var headerDrag: RouteSummaryPanelDrag? = nil
+    /// 畳む操作（VoiceOver 用）。
     var onCollapse: (() -> Void)? = nil
+    /// glass の面を自分で描くか。`RouteSummaryPanel` の中ではパネルが描くので false。
+    var drawsBackground = true
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var row: AnyLayout {
@@ -60,7 +64,7 @@ struct RouteSummaryCardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(NexusTheme.spacing16)
-        .nexusGlassCard()
+        .modifier(GlassCardIfNeeded(enabled: drawsBackground))
     }
 
     /// 見出しと出発地。畳めるときは上につまみを出し、この部分を下へ引くと帯へ畳む（#269）。
@@ -68,7 +72,7 @@ struct RouteSummaryCardView: View {
     @ViewBuilder
     private var header: some View {
         let content = VStack(alignment: .leading, spacing: NexusTheme.spacing12) {
-            if onCollapse != nil {
+            if headerDrag != nil {
                 RouteSummaryGrabber()
             }
             Text("\(route.destination.label)への経路")
@@ -82,11 +86,11 @@ struct RouteSummaryCardView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        if let onCollapse {
+        if let headerDrag {
             content
                 .contentShape(Rectangle())
-                .routeSummaryDragToggle(.down, action: onCollapse)
-                .accessibilityAction(named: "経路の要約を畳む", onCollapse)
+                .gesture(headerDrag.gesture)
+                .accessibilityAction(named: "経路の要約を畳む") { onCollapse?() }
         } else {
             content
         }
@@ -112,9 +116,13 @@ struct RouteSummaryCardView: View {
 struct RouteSummaryCompactView: View {
     let route: ResolvedRoute
     let onExpand: () -> Void
+    /// glass の面を自分で描くか。`RouteSummaryPanel` の中ではパネルが描く（既定）。
+    var drawsBackground = false
 
     var body: some View {
-        Button(action: onExpand) {
+        // Button にしない。Button は指が少し動いても離したときに押したことになり、引く操作と取り合うため、
+        // 動かさずに離したときだけ開くタップにする（#269）。読み上げではボタンとして扱う。
+        VStack(spacing: 0) {
             VStack(spacing: 2) {
                 RouteSummaryGrabber()
                     .padding(.top, NexusTheme.spacing4)
@@ -140,10 +148,11 @@ struct RouteSummaryCompactView: View {
             .padding(.bottom, NexusTheme.spacing4)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .nexusFloatingGlass(in: Capsule(), interactive: true)
-        // 押すほか、上へ引いても開く（#269）。
-        .routeSummaryDragToggle(.up, action: onExpand)
+        .onTapGesture(perform: onExpand)
+        .modifier(GlassCapsuleIfNeeded(enabled: drawsBackground))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onExpand)
         .accessibilityLabel("\(route.destination.label)への経路、\(RouteAccessibilityText.walkingDuration(route))、\(RouteAccessibilityText.distance(route))")
         .accessibilityHint("経路の詳細を開きます")
     }
@@ -191,43 +200,17 @@ struct RouteSummaryGrabber: View {
     }
 }
 
-/// 帯を上へ・カードを下へ引いて開閉する（#269）。指に弱く付いていき、勢いを含めて一定以上引いたら開閉する。
-private struct RouteSummaryDragToggle: ViewModifier {
-    enum Direction { case up, down }
-
-    let direction: Direction
-    let action: () -> Void
-
-    @GestureState private var translation: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// 指を離したときの見込みの移動量（勢いを含む）がこれを超えたら開閉する。
-    private static let threshold: CGFloat = 48
-
+private struct GlassCardIfNeeded: ViewModifier {
+    let enabled: Bool
     func body(content: Content) -> some View {
-        content
-            .offset(y: reduceMotion ? 0 : followOffset)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 8)
-                    .updating($translation) { value, state, _ in state = value.translation.height }
-                    .onEnded { value in
-                        let moved = direction == .up ? -value.predictedEndTranslation.height : value.predictedEndTranslation.height
-                        if moved > Self.threshold { action() }
-                    }
-            )
-            .animation(reduceMotion ? nil : .interactiveSpring(), value: translation)
-    }
-
-    /// 引く向きにだけ、弱めて付いていく（逆向きには動かさない）。
-    private var followOffset: CGFloat {
-        let raw = direction == .up ? min(translation, 0) : max(translation, 0)
-        return raw * 0.35
+        if enabled { content.nexusGlassCard() } else { content }
     }
 }
 
-extension View {
-    fileprivate func routeSummaryDragToggle(_ direction: RouteSummaryDragToggle.Direction, action: @escaping () -> Void) -> some View {
-        modifier(RouteSummaryDragToggle(direction: direction, action: action))
+private struct GlassCapsuleIfNeeded: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled { content.nexusFloatingGlass(in: Capsule(), interactive: true) } else { content }
     }
 }
 

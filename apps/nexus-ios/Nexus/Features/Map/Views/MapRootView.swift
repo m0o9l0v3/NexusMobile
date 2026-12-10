@@ -15,6 +15,8 @@ struct MapRootView: View {
     @State private var summaryHeight: CGFloat = 0
     /// 地図に触ったときに経路の要約を1行の帯に畳む（#269）。新しい経路になると開き直す。
     @State private var isRouteSummaryCollapsed = false
+    /// 経路の要約を指で引いている間は true。地図の下の余白を変えず、地図が指と一緒に動かないようにする（#269）。
+    @State private var isDraggingRouteSummary = false
 
     private var reservesMapSpace: Bool {
         routeStore.activeRoute != nil && store.detailState == .none
@@ -90,7 +92,9 @@ struct MapRootView: View {
             // 検索欄を開いている間は下部のカードを出さない（検索欄と重ねない、#269）。閉じると元に戻る。
             if !store.isSearchActive {
                 detailContent
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { summaryHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        if !isDraggingRouteSummary { summaryHeight = height }
+                    }
                     .accessibilitySortPriority(80)
                     .transition(.opacity)
             }
@@ -100,7 +104,7 @@ struct MapRootView: View {
         .padding(.bottom, NexusTheme.spacing16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentLocation?.showsOffCampusNotice)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: isRouteSummaryCollapsed)
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), value: isRouteSummaryCollapsed)
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: store.isSearchActive)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         // 前面で確定した寸法を背面の地図にだけ渡す。地図の余白は前面の計測に参加しない。
@@ -216,29 +220,36 @@ struct MapRootView: View {
         switch store.detailState {
         case .none:
             if let route = routeStore.activeRoute {
-                let summary = RouteSummaryCardView(
+                // 帯とカードを1枚の面にして、指に追従して開閉する（#269）。
+                RouteSummaryPanel(
                     route: route,
-                    savedMetadata: routeStore.activeDestination?.savedMetadata,
-                    onFitRoute: { routeCameraFitRevision += 1 },
-                    onEndGuidance: {
-                        routeOriginStore?.cancelSelection()
-                        routeStore.endGuidance()
-                        AccessibilityNotification.Announcement(RouteAccessibilityText.ended).post()
-                    },
-                    onChangeOrigin: configuredOriginStore.map { originStore in
-                        { Task { await originStore.beginOriginChangeForActiveRoute() } }
-                    },
-                    onRecalculate: recalculateAction(for: route),
-                    onCollapse: { isRouteSummaryCollapsed = true }
-                )
-                if isRouteSummaryCollapsed {
-                    RouteSummaryCompactView(route: route) { isRouteSummaryCollapsed = false }
-                } else {
+                    isCollapsed: isRouteSummaryCollapsed,
+                    maximumFullHeight: maximumSummaryHeight,
+                    setCollapsed: { isRouteSummaryCollapsed = $0 },
+                    onDraggingChanged: { isDraggingRouteSummary = $0 }
+                ) { drag in
+                    let summary = RouteSummaryCardView(
+                        route: route,
+                        savedMetadata: routeStore.activeDestination?.savedMetadata,
+                        onFitRoute: { routeCameraFitRevision += 1 },
+                        onEndGuidance: {
+                            routeOriginStore?.cancelSelection()
+                            routeStore.endGuidance()
+                            AccessibilityNotification.Announcement(RouteAccessibilityText.ended).post()
+                        },
+                        onChangeOrigin: configuredOriginStore.map { originStore in
+                            { Task { await originStore.beginOriginChangeForActiveRoute() } }
+                        },
+                        onRecalculate: recalculateAction(for: route),
+                        headerDrag: drag,
+                        onCollapse: { isRouteSummaryCollapsed = true },
+                        drawsBackground: false
+                    )
+                    // 上限の高さに収まれば自然な高さ、収まらなければ中でスクロールする。
                     ViewThatFits(in: .vertical) {
                         summary.fixedSize(horizontal: false, vertical: true)
                         ScrollView { summary }
                     }
-                    .frame(maxHeight: maximumSummaryHeight, alignment: .bottom)
                 }
             }
 
