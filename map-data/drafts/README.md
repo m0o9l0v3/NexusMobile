@@ -12,3 +12,6 @@
 - 屋外直結 13 棟（`ab`・`amh`・`aptr`・`ar`・`ctc_main`・`ctc2`・`dh`・`dvh`・`hgr_a`・`hgr_b`・`lbh`・`mb`・`sab`）は、それぞれ専用の `entrance_approach` ノードへ 1 対 1 で対応付けている（`ptb` のみ屋内連絡）。
 - 従来の `road_arena_ctc_pk`（148 m 記録）は旧資料の区間ずれとして不採用を確定済み。
 - `distance_m` は、EPSG:6680 の確定経路形状を WGS 84（小数 6 桁）へ変換したうえで局所 ENU（E1-5）により算出した 0.1 m 単位の確定長である。
+- 配布 GeoJSON の `estimated_seconds` は、本台帳の `distance_m` と `path_kind` から次の規則で求める（2026-12-10 の生成時の規則。同日の NexusStudio 取り込みで根拠 `expectedPathSeconds` として使い、有効 39 本すべてが台帳からの再計算と一致することを確かめた）。
+  - 通路（`walkway`）は 80 m/分（`80 / 60` m/s）、階段（`stairs`）は 0.8 m/s。
+  - `max(1, round(distance_m / 速度))`。丸めは四捨五入（0.5 は切り上げ。JavaScript の `Math.round` と同じ。Python の `round()` は偶数丸めのため使わない。例：`campus_e_025` は 34.0 / 0.8 = 42.5 → 43 秒）。
