@@ -1,12 +1,12 @@
 import SwiftUI
 
+/// 案内中の経路の要約（#269）。Apple の「マップ」の案内中のカードにならい、
+/// 上に到着・時間・距離の大きな数字、行き先の欄、屋外のステップの欄、下に「案内を終了」だけを置く。
+/// 出発地の変更・現在地からの再計算・全体の表示のボタンは置かない（2026-12-11 オーナー決定）。
 struct RouteSummaryCardView: View {
     let route: ResolvedRoute
     var savedMetadata: NexusSavedMetadata? = nil
-    let onFitRoute: () -> Void
     let onEndGuidance: () -> Void
-    var onChangeOrigin: (() -> Void)? = nil
-    var onRecalculate: (() -> Void)? = nil
     /// 上部のつまみと見出しを下へ引く操作（#269）。`RouteSummaryPanel` の中で使う。nil ならつまみを出さない。
     var headerDrag: RouteSummaryPanelDrag? = nil
     /// 畳む操作（VoiceOver 用）。
@@ -14,78 +14,44 @@ struct RouteSummaryCardView: View {
     /// glass の面を自分で描くか。`RouteSummaryPanel` の中ではパネルが描くので false。
     var drawsBackground = true
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-    private var row: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: NexusTheme.spacing8))
-            : AnyLayout(HStackLayout(spacing: NexusTheme.spacing12))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: NexusTheme.spacing12) {
+        VStack(alignment: .leading, spacing: NexusTheme.spacing16) {
+            header
             if let savedMetadata {
                 SavedContentBannerView(metadata: savedMetadata)
             }
-            header
-            row {
-                Label("徒歩 \(RouteSummaryFormatter.formatWalkingDuration(seconds: route.totalEstimatedSeconds))（目安）",
-                      systemImage: "figure.walk")
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(RouteAccessibilityText.walkingDuration(route))
-                Text(RouteSummaryFormatter.formatDistance(meters: route.totalDistanceMeters))
-                    .accessibilityLabel(RouteAccessibilityText.distance(route))
-            }
-            .font(.subheadline.weight(.semibold))
-            .monospacedDigit()
-
-            if route.hasIndoorSteps {
-                let floors = route.traversedFloorLabels.joined(separator: "、")
-                Text(floors.isEmpty ? "屋内区間あり" : "屋内区間あり　\(floors)")
-                    .font(.footnote)
-                    .foregroundStyle(.primary)
-            }
+            destinationRow
             if !route.outdoorSteps.isEmpty {
                 RouteStepsSectionView(steps: route.outdoorSteps, routeID: route.requestID)
             }
-            if onChangeOrigin != nil || onRecalculate != nil {
-                row {
-                    if let onChangeOrigin {
-                        originButton("出発地を変更", action: onChangeOrigin)
-                    }
-                    if let onRecalculate {
-                        originButton("現在地から再計算", action: onRecalculate)
-                    }
-                }
+            Button(role: .destructive, action: onEndGuidance) {
+                Text("案内を終了")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget)
             }
-            row {
-                cardButton("全体を表示", action: onFitRoute)
-                cardButton("案内を終了", role: .destructive, action: onEndGuidance)
-            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(.red)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(NexusTheme.spacing16)
+        .padding(.horizontal, NexusTheme.spacing16)
+        .padding(.top, headerDrag == nil ? NexusTheme.spacing16 : NexusTheme.spacing8)
+        .padding(.bottom, NexusTheme.spacing16)
         .modifier(GlassCardIfNeeded(enabled: drawsBackground))
     }
 
-    /// 見出しと出発地。畳めるときは上につまみを出し、この部分を下へ引くと帯へ畳む（#269）。
+    /// つまみと、到着・時間・距離の大きな数字。畳めるときはこの部分を下へ引くと帯へ畳む（#269）。
     /// ステップ一覧のスクロールとぶつからないよう、引ける範囲はここだけにする。
     @ViewBuilder
     private var header: some View {
-        let content = VStack(alignment: .leading, spacing: NexusTheme.spacing12) {
+        let content = VStack(spacing: NexusTheme.spacing12) {
             if headerDrag != nil {
                 RouteSummaryGrabber()
             }
-            Text("\(route.destination.label)への経路")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            if let name = route.origin.displayName {
-                // glass の上の文字は .primary にし、階層は大きさで付ける（.secondary は glass 上で読みにくい、#269）。
-                Text("出発地　\(name)")
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-            }
+            RouteSummaryFigures(route: route)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         if let headerDrag {
             content
                 .contentShape(Rectangle())
@@ -96,19 +62,115 @@ struct RouteSummaryCardView: View {
         }
     }
 
-    private func originButton(_ title: String, action: @escaping () -> Void) -> some View {
-        cardButton(title, action: action)
+    /// 行き先と出発地の欄。
+    private var destinationRow: some View {
+        HStack(spacing: NexusTheme.spacing12) {
+            Image(systemName: "figure.walk")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(NexusTheme.onAccent)
+                .frame(width: 44, height: 44)
+                .background(Color.accentColor, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(route.destination.label)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                if let name = route.origin.displayName {
+                    Text("出発地　\(name)")
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                }
+                if route.hasIndoorSteps {
+                    let floors = route.traversedFloorLabels.joined(separator: "、")
+                    Text(floors.isEmpty ? "屋内区間あり" : "屋内区間あり　\(floors)")
+                        .font(.footnote)
+                        .foregroundStyle(.primary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(NexusTheme.spacing12)
+        .background(NexusTheme.glassGroupedFill, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(destinationAccessibilityLabel)
+        .accessibilityAddTraits(.isHeader)
     }
 
-    /// glass のカードの中のボタン。ガラスを重ねず、標準の半透明の塗りにする（#269）。
-    private func cardButton(_ title: String, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
-        Button(role: role, action: action) {
-            Text(title)
-                .fixedSize(horizontal: false, vertical: true)
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: NexusTheme.minimumTapTarget - 12)
+    private var destinationAccessibilityLabel: String {
+        var parts = ["\(route.destination.label)への経路"]
+        if let name = route.origin.displayName { parts.append("出発地、\(name)") }
+        return parts.joined(separator: "、")
+    }
+}
+
+/// 到着・時間・距離を大きな数字で3つ並べる（Apple の「マップ」の案内中の表示にならう、#269）。
+/// 到着は今の時刻に徒歩の目安を足した目安。分が変わるたびに描き直す。
+struct RouteSummaryFigures: View {
+    let route: ResolvedRoute
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: NexusTheme.spacing8))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+            layout {
+                figure(arrivalText(now: context.date), label: "到着")
+                    .accessibilityLabel("到着の目安、\(arrivalText(now: context.date))")
+                figure(durationValue, label: durationUnit)
+                    .accessibilityLabel(RouteAccessibilityText.walkingDuration(route))
+                figure(distanceValue, label: distanceUnit)
+                    .accessibilityLabel(RouteAccessibilityText.distance(route))
+            }
         }
-        .nexusCardButton()
+    }
+
+    private func figure(_ value: String, label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.title.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .opacity(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+    }
+
+    private func arrivalText(now: Date) -> String {
+        let seconds = route.totalEstimatedSeconds.isFinite ? max(route.totalEstimatedSeconds, 0) : 0
+        return now.addingTimeInterval(seconds).formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
+    /// 「約5分」を数字「5」と単位「分（目安）」に分ける。1分未満などはそのまま出す。
+    private var durationValue: String {
+        let minutes = (route.totalEstimatedSeconds / 60).rounded()
+        guard route.totalEstimatedSeconds.isFinite, route.totalEstimatedSeconds >= 60, minutes < 60 else {
+            return RouteSummaryFormatter.formatWalkingDuration(seconds: route.totalEstimatedSeconds)
+        }
+        return "\(Int(minutes))"
+    }
+
+    private var durationUnit: String {
+        let minutes = (route.totalEstimatedSeconds / 60).rounded()
+        guard route.totalEstimatedSeconds.isFinite, route.totalEstimatedSeconds >= 60, minutes < 60 else { return "目安" }
+        return "分（目安）"
+    }
+
+    /// 「375 m」「1.2 km」を数字と単位に分ける。
+    private var distanceValue: String {
+        let text = RouteSummaryFormatter.formatDistance(meters: route.totalDistanceMeters)
+        return text.split(separator: " ").first.map(String.init) ?? text
+    }
+
+    private var distanceUnit: String {
+        let parts = RouteSummaryFormatter.formatDistance(meters: route.totalDistanceMeters).split(separator: " ")
+        return parts.count > 1 ? String(parts[1]) : "距離"
     }
 }
 
@@ -226,7 +288,7 @@ private struct RouteCardsPreview: View {
             ScrollView {
                 VStack {
                     ActiveRouteBannerView(route: route, onReturn: {})
-                    RouteSummaryCardView(route: route, onFitRoute: {}, onEndGuidance: {})
+                    RouteSummaryCardView(route: route, onEndGuidance: {})
                 }
                 .padding()
             }

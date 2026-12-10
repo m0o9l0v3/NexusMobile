@@ -46,7 +46,8 @@ struct RouteStepsSectionView: View {
                 }
             }
         }
-        .nexusPanel()
+        // 経路のカード（glass）の中の欄なので、ガラスを重ねず半透明の塗りにする（#269）。
+        .nexusPanel(NexusTheme.glassGroupedFill, cornerRadius: 20)
         .onChange(of: routeID) { previous, _ in
             if expandedRouteID == previous.uuidString { expandedRouteID = nil }
         }

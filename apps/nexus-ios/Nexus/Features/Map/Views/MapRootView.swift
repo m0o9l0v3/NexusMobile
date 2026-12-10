@@ -231,16 +231,11 @@ struct MapRootView: View {
                     let summary = RouteSummaryCardView(
                         route: route,
                         savedMetadata: routeStore.activeDestination?.savedMetadata,
-                        onFitRoute: { routeCameraFitRevision += 1 },
                         onEndGuidance: {
                             routeOriginStore?.cancelSelection()
                             routeStore.endGuidance()
                             AccessibilityNotification.Announcement(RouteAccessibilityText.ended).post()
                         },
-                        onChangeOrigin: configuredOriginStore.map { originStore in
-                            { Task { await originStore.beginOriginChangeForActiveRoute() } }
-                        },
-                        onRecalculate: recalculateAction(for: route),
                         headerDrag: drag,
                         onCollapse: { isRouteSummaryCollapsed = true },
                         drawsBackground: false
@@ -315,16 +310,6 @@ struct MapRootView: View {
         // MapStore で再試行完了時にも確認し、途中で始まったプレビューや案内の版を保つ。
         if couldAdvance {
             await store.mapContentRetried()
-        }
-    }
-
-    private func recalculateAction(for route: ResolvedRoute) -> (() -> Void)? {
-        guard routeStore.canRecalculateFromFix, let currentLocation else { return nil }
-        return {
-            Task {
-                let fix = await currentLocation.routePreviewFix()
-                await routeStore.recalculate(from: fix, routeID: route.requestID)
-            }
         }
     }
 
