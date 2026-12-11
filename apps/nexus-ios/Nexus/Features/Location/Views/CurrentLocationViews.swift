@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Map の現在地ボタン（#29）。押したときだけ取得と追従を始める（オーナー決定 3-a）。
+/// Map の現在地ボタン（#29）。押したときに取得と追従を始める（オーナー決定 3-a）。経路案内中は押さなくても始まる
+/// （`CurrentLocationStore.routeGuidanceShown(routeID:)`）。
 ///
 /// MapKit の `MapUserLocationButton` は使わない。あれは MapKit が自分で位置を取りに行き、
 /// #25 の権限フロー（アプリの説明・一時的な正確な位置の確認・取得失敗の報告）を通らないため。

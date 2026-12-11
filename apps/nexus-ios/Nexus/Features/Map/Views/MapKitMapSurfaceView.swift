@@ -10,8 +10,9 @@ import SwiftUI
 /// ピンを選ぶと `mapSpotSelectionHandler` で Map タブへ伝える（§5.1-3）。建物そのものの地点は、
 /// 同じ名前の建物のラベルがあればピンを出さず（#266）、ラベルか建物の形をタップして選ぶ。
 /// 経路を表示している間は、選択中の地点以外のピンを出さず、建物のラベルを薄くする（#266）。
-/// 現在地の青い点と追従は `CurrentLocationStore`（#29、環境から受け取る）。利用者が地図を動かす・拡大縮小すると
-/// 追従を止める。地点を選んでカメラを移したときも止める（次の点でカメラを引き戻さない）。
+/// 現在地の青い点と追従は `CurrentLocationStore`（#29、環境から受け取る）。経路案内中は地図が出たら自動で
+/// 取得と追従を始める。利用者が地図を動かすと追従を止める。拡大・縮小だけなら追従を続け、利用者の縮尺を保つ。
+/// 地点を選んでカメラを移したときも止める（次の点でカメラを引き戻さない）。
 /// 地図を描けないとき（読込中・掲載なし・失敗）の表示は `MapSurfaceStateView`（#31）。
 struct MapKitMapSurfaceView: View {
     let content: CampusMapContent
@@ -31,6 +32,10 @@ struct MapKitMapSurfaceView: View {
     /// 経路に合わせたあと、利用者が地図を動かした・拡大縮小したか。動かしたあとは、カードの高さの
     /// 変化などによる自動の合わせ直しをしない（利用者の操作を打ち消さない、PR #270 のレビュー）。
     @State private var userMovedCameraSinceRouteFit = false
+    /// 追従中に利用者が地図を操作している。終わるまで次の点でカメラを動かさず、終わったら拡大・縮小か移動かを見分ける。
+    @State private var isAdjustingFollowCamera = false
+    /// 追従中に利用者が拡大・縮小して選んだ南北の幅。追従が止まる・始まるたびに捨てる。
+    @State private var followLatitudeDelta: Double?
 
     @ScaledMetric(relativeTo: .caption2) private var markerLabelClearance = NexusTheme.spacing12
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -81,7 +86,9 @@ struct MapKitMapSurfaceView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
             // 折り返しやステップの展開で地図に使える高さが変わったら、両端を収め直す。
             // 利用者が地図を動かしたあと（地図に触って要約を畳んだときなど）は収め直さない。
-            if emphasizesRoute, context.focusedSpotID == nil, !userMovedCameraSinceRouteFit { fitRoute() }
+            // 現在地を追従している間も収め直さない（収め直すと追従が止まる）。
+            if emphasizesRoute, context.focusedSpotID == nil, !userMovedCameraSinceRouteFit,
+               currentLocation?.isFollowing != true { fitRoute() }
         }
         // AX では大きくなる目的地ラベルの分もカメラの上側に確保する。
         .safeAreaPadding(.top, emphasizesRouteMarkers ? markerLabelClearance : 0)
@@ -171,11 +178,17 @@ struct MapKitMapSurfaceView: View {
         // 構内の表示に Apple の施設情報を混ぜず、Apple の建物を目立たなくする（改訂4 §6、`.flat` に決定）。
         .mapStyle(CampusMapCameraPolicy.mapStyle(elevation: elevation))
         .onMapCameraChange(frequency: .onEnd) { context in
+            let previousDistance = cameraDistance
             visibleLatitudeDelta = context.region.span.latitudeDelta
             cameraDistance = context.camera.distance
             lastCamera = context.camera
+            if isAdjustingFollowCamera {
+                isAdjustingFollowCamera = false
+                finishFollowCameraAdjustment(context, previousDistance: previousDistance)
+            }
             // 利用者の操作が終わったら、同じ位置をアプリの位置として置き直す。positionedByUser が true のままだと、
             // 次の操作で値が変わらず、検索欄を閉じる・要約を畳むための通知が届かない（PR #270 のレビュー）。
+            // 追従を続けて現在地へ置き直したときは、すでにアプリの位置になっている。
             if position.positionedByUser {
                 position = .camera(context.camera)
             }
@@ -185,24 +198,32 @@ struct MapKitMapSurfaceView: View {
             }
 #endif
         }
-        // 利用者が動かした・拡大縮小した（MapKit が positionedByUser の位置に置き換える）。追従を止める（決定 3-a）。
+        // 利用者が動かした・拡大縮小した（MapKit が positionedByUser の位置に置き換える）。
+        // 追従中で現在地があれば、操作が終わってから拡大・縮小か移動かを見分ける（拡大・縮小なら追従を続ける）。
+        // それ以外は追従を止める（決定 3-a）。
         .onChange(of: position.positionedByUser) { _, positionedByUser in
-            if positionedByUser {
-                userMovedCameraSinceRouteFit = true
+            guard positionedByUser else { return }
+            userMovedCameraSinceRouteFit = true
+            backgroundInteractionHandler(.userMovedCamera)
+            if currentLocation?.isFollowing == true, currentLocation?.fix != nil {
+                isAdjustingFollowCamera = true
+            } else {
                 currentLocation?.userMovedCamera()
-                backgroundInteractionHandler(.userMovedCamera)
             }
         }
         // 追従を始めたら、利用者が先に動かした位置を同じ位置のままアプリの位置として置き直す。
         // positionedByUser が true のままだと、最初の点を待つ間の地図操作で値が変わらず、追従を止められない
         // （PR #185 のレビュー）。
         .onChange(of: currentLocation?.isFollowing) { _, isFollowing in
+            isAdjustingFollowCamera = false
+            followLatitudeDelta = nil
             if isFollowing == true, currentLocation?.cameraTarget == nil, position.positionedByUser, let lastCamera {
                 position = .camera(lastCamera)
             }
         }
         .onChange(of: currentLocation?.cameraTarget) { _, target in
-            if let target {
+            // 利用者が操作している間は動かさない（拡大・縮小の途中で縮尺を引き戻さない）。
+            if let target, !isAdjustingFollowCamera {
                 moveCamera(toCurrentLocation: target.coordinate)
             }
         }
@@ -216,7 +237,16 @@ struct MapKitMapSurfaceView: View {
             if emphasizesRouteMarkers { fitRoute() }
         }
         .onChange(of: content.bounds) { _, bounds in currentLocation?.mapAppeared(contentBounds: bounds) }
-        .onDisappear { currentLocation?.mapDisappeared() }
+        .onDisappear {
+            isAdjustingFollowCamera = false
+            currentLocation?.mapDisappeared()
+        }
+        // 経路案内中は、案内を始めたとき・案内中に地図へ戻ったときに現在地の取得と追従を始める（2026-12-12 決定）。
+        // 経路全体へのカメラの移動（onChange、同期）のあとに走るので、追従はその後から始まる。
+        .task(id: context.activeRoute?.requestID) {
+            guard let routeID = context.activeRoute?.requestID else { return }
+            await currentLocation?.routeGuidanceShown(routeID: routeID)
+        }
         // 背面では取得しない。戻っても自動では再開しない（現在地ボタンを押し直す）。
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -347,16 +377,42 @@ struct MapKitMapSurfaceView: View {
         setCamera(region)
     }
 
-    /// 追従中の現在地へカメラを移す。縮尺は保つ（すでに寄っていればそのまま）。
+    /// 追従中の現在地へカメラを移す。縮尺は保つ（すでに寄っていればそのまま。追従中に利用者が選んだ縮尺は広くても保つ）。
     private func moveCamera(toCurrentLocation coordinate: CampusMapCoordinate) {
         guard let region = CurrentLocationCamera.region(
             centeredOn: coordinate,
             in: content,
-            visibleLatitudeDelta: visibleLatitudeDelta
+            visibleLatitudeDelta: visibleLatitudeDelta,
+            userLatitudeDelta: followLatitudeDelta
         ) else {
             return
         }
         setCamera(region)
+    }
+
+    /// 追従中の利用者の操作が終わった。拡大・縮小なら縮尺を受け入れて現在地へ置き直し、移動なら追従を止める。
+    private func finishFollowCameraAdjustment(_ camera: MapCameraUpdateContext, previousDistance: Double?) {
+        guard let currentLocation, currentLocation.isFollowing else { return }
+        guard let fix = currentLocation.fix else {
+            currentLocation.userMovedCamera()
+            return
+        }
+        let visible = CampusMapFocus.Region(
+            center: CampusMapCoordinate(latitude: camera.region.center.latitude, longitude: camera.region.center.longitude),
+            latitudeDelta: camera.region.span.latitudeDelta,
+            longitudeDelta: camera.region.span.longitudeDelta
+        )
+        guard CurrentLocationCamera.keepsFollowing(
+            previousDistance: previousDistance,
+            newDistance: camera.camera.distance,
+            visibleRegion: visible,
+            current: fix.coordinate
+        ) else {
+            currentLocation.userMovedCamera()
+            return
+        }
+        followLatitudeDelta = camera.region.span.latitudeDelta
+        moveCamera(toCurrentLocation: fix.coordinate)
     }
 
     /// 構内全体へカメラを戻す（「構内に戻る」ボタン）。

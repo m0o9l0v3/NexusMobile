@@ -81,22 +81,44 @@ enum CurrentLocationCamera {
     /// 移動後の南北の幅を、拡大表示に切り替わる幅のこの割合にする（`CampusMapFocus.zoomRatio` と同じ考え方）。
     static let zoomRatio = 0.8
 
+    /// 追従中の操作を拡大・縮小とみなす、カメラの距離の変化の割合（5%）。移動・回転では距離はほぼ変わらない。
+    static let zoomChangeThreshold = 0.05
+
     /// 現在地を中心にした表示範囲。すでにもっと寄っていればその縮尺を保つ（利用者が寄せた縮尺を勝手に戻さない）。
+    /// 追従中に利用者が拡大・縮小した縮尺（`userLatitudeDelta`）があれば、広くても狭くてもそのまま使う。
     /// 地図の内容が無ければ nil。
     static func region(
         centeredOn coordinate: CampusMapCoordinate,
         in content: CampusMapContent,
-        visibleLatitudeDelta: Double?
+        visibleLatitudeDelta: Double?,
+        userLatitudeDelta: Double? = nil
     ) -> CampusMapFocus.Region? {
         guard let policy = CampusMapZoomPolicy(content: content) else { return nil }
         let target = policy.contentLatitudeSpan * CampusMapZoomPolicy.detailRatio * zoomRatio
-        let latitudeDelta = min(visibleLatitudeDelta ?? target, target)
+        let latitudeDelta = userLatitudeDelta ?? min(visibleLatitudeDelta ?? target, target)
         return CampusMapFocus.Region(
             center: coordinate,
             latitudeDelta: latitudeDelta,
             // `CampusMapFocus.region` と同じく、縦長の画面で南北の幅を縮尺の基準にする。
             longitudeDelta: latitudeDelta * 0.25
         )
+    }
+
+    /// 追従中に利用者が地図を操作し終えたとき、追従を続けるか。
+    ///
+    /// 拡大・縮小（カメラの距離が変わった）で、現在地がまだ画面の中にあれば続ける（利用者の縮尺を優先し、
+    /// 現在地を中心に置き直す）。距離が変わらない操作（移動・回転）や、現在地が画面の外へ出た拡大は、
+    /// 別の場所を見たいとみなして止める。
+    static func keepsFollowing(
+        previousDistance: Double?,
+        newDistance: Double,
+        visibleRegion: CampusMapFocus.Region,
+        current: CampusMapCoordinate
+    ) -> Bool {
+        guard let previousDistance, previousDistance > 0, newDistance > 0 else { return false }
+        guard abs(newDistance / previousDistance - 1) >= zoomChangeThreshold else { return false }
+        return abs(current.latitude - visibleRegion.center.latitude) <= visibleRegion.latitudeDelta / 2
+            && abs(current.longitude - visibleRegion.center.longitude) <= visibleRegion.longitudeDelta / 2
     }
 }
 
