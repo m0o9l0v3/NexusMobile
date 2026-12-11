@@ -2,12 +2,15 @@ import Foundation
 
 /// 現在地の取得・青い点・追従（#29）。
 ///
-/// - 取得は Map の現在地ボタン（`currentLocationButtonTapped()`）からだけ始める。Map を開いただけでは
+/// - 取得は Map の現在地ボタン（`currentLocationButtonTapped()`）から始める。Map を開いただけでは
 ///   取得も追従もせず、アプリの説明も出さない（#25 の決定 A、オーナー決定 3-a）。
+/// - 例外として、経路案内中に Map が出たときは自動で取得と追従を始める（`routeGuidanceShown(routeID:)`、
+///   2026-12-12 オーナー決定）。権限の確認は現在地ボタンと同じ入口を通す。
 /// - 権限は `LocationPermissionStore`（#25）に任せる。`allowed` になったら `onReady` で取得を始め、
 ///   失敗は `reportAcquisitionFailure()`、成功は `reportAcquisitionSuccess()` で返す。
 ///   「もう一度試す」は `onRetryAcquisition` で受ける。
-/// - 追従はボタンを押したときだけ始め、利用者が地図を動かす・拡大縮小すると止める（Apple のマップと同じ）。
+/// - 追従は利用者が地図を動かすと止める（Apple のマップと同じ）。拡大・縮小だけなら追従を続け、利用者の縮尺を保つ
+///   （見分けるのは地図の描画面。`CurrentLocationCamera.keepsFollowing`）。
 /// - 構外でも現在地へカメラを移して追従し、「構内から離れています」バナーの「構内に戻る」で構内全体へ戻せる。
 ///   地図の内容が無ければ構内かどうかを判断しない。
 /// - 架空の現在地は置かない。使える点が届くまで青い点は出さない。
@@ -55,6 +58,8 @@ final class CurrentLocationStore {
     /// 現在地ボタンからの権限の確認を待っているか。Map を離れた・背面に回った・止めたときに取り消し、
     /// そのあとで権限の確認（説明シート・OS のダイアログ）が終わっても取得を始めない（PR #185 のレビュー）。
     @ObservationIgnored private var isAwaitingPermission = false
+    /// 最後に自動で取得を始めた経路案内。同じ案内で Map を出し直したときに、アプリの説明を繰り返さないために持つ。
+    @ObservationIgnored private var lastGuidedRouteID: UUID?
     /// 「もう一度試す」から始めた権限の確認。試験で終わりを待つために持つ。
     @ObservationIgnored private(set) var pendingRetry: Task<Void, Never>?
 
@@ -127,6 +132,23 @@ final class CurrentLocationStore {
             return
         }
         await requestLocationForButton()
+    }
+
+    /// 経路案内中に Map が出た（案内を始めた・案内中に Map タブへ戻った）。取得と追従を自動で始める
+    /// （2026-12-12 オーナー決定。3-a の例外）。
+    ///
+    /// - 新しい案内では、現在地ボタンと同じ権限の確認を通す（必要ならアプリの説明・一時的な正確な位置の確認）。
+    /// - 同じ案内で出し直したときは、正確な位置をすでに使えるときだけ始める（「後で」を選んだ人に説明を繰り返さない）。
+    /// - 位置情報オフ（拒否・機能制限・サービスのオフ）では何もしない。理由の表示は現在地ボタンから出す。
+    /// - すでに追従中なら何もしない（利用者が選んだ縮尺を保つ）。
+    func routeGuidanceShown(routeID: UUID) async {
+        let isNewGuidance = routeID != lastGuidedRouteID
+        lastGuidedRouteID = routeID
+        guard isMapShown, !isFollowing else { return }
+        await permission.refresh()
+        guard isMapShown, !isFollowing, !isLocationOff, !Task.isCancelled else { return }
+        if !isNewGuidance, !permission.canAcquirePreciseLocation { return }
+        await currentLocationButtonTapped()
     }
 
     /// 現在地ボタンと「もう一度試す」に共通の、権限の確認から取得までの入口。

@@ -564,6 +564,78 @@ final class CurrentLocationStoreTests: XCTestCase {
         XCTAssertFalse(store.isFollowing)
     }
 
+    // MARK: - 経路案内中は自動で取得と追従を始める（2026-12-12 決定）
+
+    func testRouteGuidanceStartsAcquisitionAndFollowingWithoutButton() async {
+        let (store, _, updates, _) = makeStore()
+
+        await store.routeGuidanceShown(routeID: UUID())
+
+        XCTAssertEqual(updates.startCount, 1)
+        XCTAssertEqual(store.phase, .locating)
+        XCTAssertTrue(store.isFollowing)
+    }
+
+    func testRouteGuidanceWhenNotAskedShowsExplanationOnlyForNewGuidance() async {
+        let (store, _, updates, _) = makeStore(.init(authorization: .notDetermined))
+        let routeID = UUID()
+
+        await store.routeGuidanceShown(routeID: routeID)
+        XCTAssertTrue(store.permission.isExplanationPresented)
+        store.permission.deferExplanation()
+
+        // 同じ案内で地図へ戻っても、説明を繰り返さない。
+        await store.routeGuidanceShown(routeID: routeID)
+        XCTAssertFalse(store.permission.isExplanationPresented)
+        XCTAssertEqual(updates.startCount, 0)
+    }
+
+    func testRouteGuidanceWhenDeniedDoesNotShowGuidance() async {
+        let (store, _, updates, _) = makeStore(.init(authorization: .denied))
+
+        await store.routeGuidanceShown(routeID: UUID())
+
+        XCTAssertEqual(updates.startCount, 0)
+        XCTAssertEqual(store.phase, .idle)
+        XCTAssertNil(store.permission.guidance, "案内を始めるたびに理由の表示を出さない（ボタンの斜線で知らせる）")
+    }
+
+    func testRouteGuidanceWhileMapHiddenDoesNothing() async {
+        let (store, _, updates, _) = makeStore(mapShown: false)
+
+        await store.routeGuidanceShown(routeID: UUID())
+
+        XCTAssertEqual(updates.startCount, 0)
+        XCTAssertFalse(store.isFollowing)
+    }
+
+    func testRouteGuidanceResumesAfterReturningToMapWhenAllowed() async {
+        let (store, _, updates, _) = makeStore()
+        let routeID = UUID()
+        await store.routeGuidanceShown(routeID: routeID)
+        store.handle(fix(onCampus))
+
+        store.mapDisappeared()
+        store.mapAppeared(contentBounds: campus)
+        await store.routeGuidanceShown(routeID: routeID)
+
+        XCTAssertEqual(updates.startCount, 2)
+        XCTAssertTrue(store.isFollowing)
+    }
+
+    func testRouteGuidanceKeepsExistingFollowing() async {
+        let (store, _, _, _) = makeStore()
+        store.mapAppeared(contentBounds: campus)
+        await store.currentLocationButtonTapped()
+        store.handle(fix(onCampus))
+        let target = store.cameraTarget
+
+        await store.routeGuidanceShown(routeID: UUID())
+
+        XCTAssertTrue(store.isFollowing)
+        XCTAssertEqual(store.cameraTarget, target, "追従中なら置き直さない（利用者の縮尺を保つ）")
+    }
+
     // MARK: - 構内の判定（オーナー決定 2-a）
 
     func testOffCampusShowsDotAndNoticeAndFollowsCamera() async {
@@ -702,6 +774,41 @@ final class CurrentLocationStoreTests: XCTestCase {
             centeredOn: onCampus,
             in: CampusMapContent(buildings: [], pins: []),
             visibleLatitudeDelta: nil
+        ))
+    }
+
+    func testCameraRegionUsesUserZoomWhileFollowing() throws {
+        let content = CampusMapContent.offlineCheck
+        let zoomedOut = try XCTUnwrap(CurrentLocationCamera.region(
+            centeredOn: onCampus, in: content, visibleLatitudeDelta: 1, userLatitudeDelta: 0.05
+        ))
+
+        XCTAssertEqual(zoomedOut.latitudeDelta, 0.05, "追従中に利用者が縮小した縮尺は、広くても寄せ直さない")
+    }
+
+    func testZoomKeepsFollowingWhileCurrentLocationIsVisible() {
+        let visible = CampusMapFocus.Region(center: onCampus, latitudeDelta: 0.004, longitudeDelta: 0.002)
+
+        XCTAssertTrue(CurrentLocationCamera.keepsFollowing(
+            previousDistance: 1000, newDistance: 2000, visibleRegion: visible, current: onCampus
+        ), "縮小")
+        XCTAssertTrue(CurrentLocationCamera.keepsFollowing(
+            previousDistance: 1000, newDistance: 500, visibleRegion: visible, current: onCampus
+        ), "拡大")
+    }
+
+    func testPanOrZoomAwayStopsFollowing() {
+        let visible = CampusMapFocus.Region(center: onCampus, latitudeDelta: 0.004, longitudeDelta: 0.002)
+        let outside = CampusMapCoordinate(latitude: onCampus.latitude + 0.003, longitude: onCampus.longitude)
+
+        XCTAssertFalse(CurrentLocationCamera.keepsFollowing(
+            previousDistance: 1000, newDistance: 1010, visibleRegion: visible, current: onCampus
+        ), "距離が変わらない操作（移動・回転）")
+        XCTAssertFalse(CurrentLocationCamera.keepsFollowing(
+            previousDistance: 1000, newDistance: 500, visibleRegion: visible, current: outside
+        ), "現在地が画面の外へ出た拡大")
+        XCTAssertFalse(CurrentLocationCamera.keepsFollowing(
+            previousDistance: nil, newDistance: 500, visibleRegion: visible, current: onCampus
         ))
     }
 
