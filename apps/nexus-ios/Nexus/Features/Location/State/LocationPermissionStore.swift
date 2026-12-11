@@ -16,6 +16,7 @@ enum LocationActionOutcome: Equatable, Sendable {
 ///   最初の入口（2026-11-14 オーナー決定 A）。
 /// - 「後で」では OS のダイアログを出さない。次の操作でもう一度アプリの説明を出す（オーナー決定 X）。
 /// - OS のダイアログは「位置情報を使う」を押したときだけ出す。
+/// - 経路プレビューのシートは、開いたときにシートの中で説明を出す（2026-12-12 オーナー決定、`confirmInlineExplanation`）。
 @MainActor
 @Observable
 final class LocationPermissionStore {
@@ -84,12 +85,35 @@ final class LocationPermissionStore {
         guard isExplanationPresented, !isRequestingAuthorization else { return nil }
         let action = pendingAction ?? .showCurrentLocation
         isExplanationPresented = false
+        pendingAction = nil
+        return await authorize(for: action)
+    }
+
+    /// 別の画面の中に出したアプリの説明（経路プレビューのシート）で「位置情報を使う」を押した。
+    ///
+    /// `isExplanationPresented` は使わない。使うと Map の説明シートも同じ説明を出そうとし、
+    /// 経路プレビューのシートと重なる。結果は `confirmExplanation()` と同じ。
+    @discardableResult
+    func confirmInlineExplanation(for action: LocationAction) async -> LocationActionOutcome? {
+        guard state.needsExplanation, !isExplanationPresented, !isRequestingAuthorization else { return nil }
+        return await authorize(for: action)
+    }
+
+    /// 別の画面の中に出したアプリの説明で「後で」を押した。OS のダイアログも理由の表示も出さない
+    /// （その画面が、現在地なしで続ける）。次の操作でもう一度説明を出す（オーナー決定 X）。
+    func deferInlineExplanation() {
+        guard state.needsExplanation else { return }
+        deferred = true
+        recompute()
+    }
+
+    /// 説明のあと、OS のダイアログから一時的な正確な位置の確認まで。
+    private func authorize(for action: LocationAction) async -> LocationActionOutcome? {
         isRequestingAuthorization = true
         defer { isRequestingAuthorization = false }
 
         deferred = false
         apply(await provider.requestWhenInUseAuthorization())
-        pendingAction = nil
 
         if state == .notAsked {
             // OS が答えを返さなかった。次の操作でまた説明から始める。

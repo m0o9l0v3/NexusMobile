@@ -34,6 +34,68 @@ final class LocationPermissionStoreTests: XCTestCase {
         XCTAssertEqual(provider.requestCount, 0, "OS のダイアログは「位置情報を使う」まで出さない")
     }
 
+    // MARK: - 経路プレビューのシートの中の説明（2026-12-12 決定）
+
+    func testInlineExplanationAllowShowsSystemDialogWithoutPresentingSheet() async {
+        let provider = StubLocationPermissionProvider(
+            .init(authorization: .notDetermined),
+            answer: .init(authorization: .authorizedWhenInUse)
+        )
+        let store = LocationPermissionStore(provider: provider)
+        var readyActions: [LocationAction] = []
+        store.onReady = { readyActions.append($0) }
+        await store.refresh()
+
+        let outcome = await store.confirmInlineExplanation(for: .useAsStartPoint)
+
+        XCTAssertEqual(outcome, .ready(.useAsStartPoint))
+        XCTAssertEqual(provider.requestCount, 1)
+        XCTAssertFalse(store.isExplanationPresented, "Map の説明シートを出さない")
+        XCTAssertEqual(store.state, .allowed)
+        XCTAssertEqual(readyActions, [.useAsStartPoint])
+    }
+
+    func testInlineExplanationFirstGrantWithReducedAccuracyAsksTemporary() async {
+        let provider = StubLocationPermissionProvider(
+            .init(authorization: .notDetermined),
+            answer: .init(authorization: .authorizedWhenInUse, accuracy: .reduced),
+            temporaryFullAccuracyAnswer: .full
+        )
+        let store = LocationPermissionStore(provider: provider)
+        await store.refresh()
+
+        let outcome = await store.confirmInlineExplanation(for: .useAsStartPoint)
+
+        XCTAssertEqual(provider.temporaryFullAccuracyRequestCount, 1)
+        XCTAssertEqual(outcome, .ready(.useAsStartPoint))
+    }
+
+    func testInlineExplanationLaterDefersWithoutGuidanceAndAsksAgainNextTime() async {
+        let provider = StubLocationPermissionProvider(.init(authorization: .notDetermined))
+        let store = LocationPermissionStore(provider: provider)
+        await store.refresh()
+
+        store.deferInlineExplanation()
+
+        XCTAssertEqual(store.state, .deferred)
+        XCTAssertNil(store.guidance, "シートが現在地なしで続けるので、理由の表示は出さない")
+        XCTAssertEqual(provider.requestCount, 0)
+        XCTAssertTrue(store.state.needsExplanation, "次の操作でもう一度説明を出す（決定 X）")
+    }
+
+    func testInlineExplanationIgnoredWhenNoExplanationIsNeeded() async {
+        let provider = StubLocationPermissionProvider(.init(authorization: .denied))
+        let store = LocationPermissionStore(provider: provider)
+        await store.refresh()
+
+        let outcome = await store.confirmInlineExplanation(for: .useAsStartPoint)
+        store.deferInlineExplanation()
+
+        XCTAssertNil(outcome)
+        XCTAssertEqual(provider.requestCount, 0)
+        XCTAssertEqual(store.state, .denied(.userDenied))
+    }
+
     // MARK: - 後で
 
     func testLaterDoesNotPromptAndOffersManualStart() async {

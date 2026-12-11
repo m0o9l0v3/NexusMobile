@@ -102,6 +102,19 @@ final class CurrentLocationStoreTests: XCTestCase {
         XCTAssertEqual(store.permission.guidance?.actions, [.openSettings, .chooseStartManually])
     }
 
+    func testAllowingFromRoutePreviewDoesNotStartMapAcquisition() async {
+        let (store, _, updates, _) = makeStore(
+            .init(authorization: .notDetermined),
+            answer: .init(authorization: .authorizedWhenInUse)
+        )
+        await store.permission.refresh()
+
+        await store.permission.confirmInlineExplanation(for: .useAsStartPoint)
+
+        XCTAssertEqual(updates.startCount, 0, "出発地のための許可では、地図の取得・追従を始めない")
+        XCTAssertFalse(store.isFollowing)
+    }
+
     // MARK: - 停止後に終わった権限の確認（PR #185 のレビュー）
 
     func testLeavingMapBeforeExplanationAnswerDoesNotStartLater() async {

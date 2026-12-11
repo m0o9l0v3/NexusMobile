@@ -26,11 +26,33 @@ private struct RoutePreviewSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @AccessibilityFocusState(for: .voiceOver) private var isTitleFocused: Bool
+    /// 位置情報をまだ尋ねていない（「後で」を含む）とき、経路の前にアプリの説明をシートの中に出す
+    /// （2026-12-12 オーナー決定）。答えを待ってから、現在地を出発地にして経路を読む。
+    @State private var isAskingLocation = false
+    /// シートを開いたときの準備（`prepare()`）を済ませたか。`Group` に付けた `.task` は、説明と経路の表示が
+    /// 切り替わるたびに走り直す。走り直すと「後で」（`.deferred` も説明が要る状態）で説明へ戻ってしまうため、
+    /// 1つのシートでは一度だけにする（PR #279 のレビュー）。
+    @State private var hasPrepared = false
 
     private var result: RoutePreview? { store.previewResult }
     private var target: RoutePreviewTarget { result?.target ?? session.target }
+    private var permission: LocationPermissionStore { currentLocation.permission }
 
     var body: some View {
+        Group {
+            if isAskingLocation {
+                LocationPermissionExplanationView(
+                    onAllow: { Task { await allowLocation() } },
+                    onLater: { continueWithoutLocation() }
+                )
+            } else {
+                previewContent
+            }
+        }
+        .task { await prepare() }
+    }
+
+    private var previewContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: NexusTheme.spacing12) {
                 VStack(alignment: .leading, spacing: NexusTheme.spacing4) {
@@ -84,11 +106,52 @@ private struct RoutePreviewSheet: View {
             .padding(.bottom, NexusTheme.spacing8)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .task {
-            isTitleFocused = true
-            let fix = await currentLocation.routePreviewFix()
-            await coordinator.loadRoutePreview(id: session.id, currentFix: fix, manualOrigin: originStore.selectedOrigin)
+    }
+
+    // MARK: - 出発地の現在地
+
+    /// シートを開いた。現在地を出発地に使えるよう、必要なら位置情報を尋ねてから経路を読む。
+    /// 拒否・機能制限では尋ねず、現在地なしで読む（出発地は手で選んだ地点か正門）。
+    private func prepare() async {
+        guard !hasPrepared else { return }
+        hasPrepared = true
+        await permission.refresh()
+        guard !Task.isCancelled else { return }
+        if permission.state.needsExplanation {
+            isAskingLocation = true
+            return
         }
+        if permission.state == .reducedAccuracy {
+            // 「正確な位置情報」がオフ。一時的に正確な位置を使ってよいか OS のダイアログで尋ねる（オーナー決定 1-a）。
+            await permission.requestLocation(for: .useAsStartPoint)
+            dismissPermissionGuidance()
+        }
+        await loadPreview()
+    }
+
+    private func allowLocation() async {
+        await permission.confirmInlineExplanation(for: .useAsStartPoint)
+        dismissPermissionGuidance()
+        isAskingLocation = false
+        await loadPreview()
+    }
+
+    private func continueWithoutLocation() {
+        permission.deferInlineExplanation()
+        isAskingLocation = false
+        Task { await loadPreview() }
+    }
+
+    /// 使えなかった理由の表示は Map の下に出るため、このシートからの確認では出さない。
+    /// シートは現在地なしで、手で選んだ地点か正門から経路を出す。
+    private func dismissPermissionGuidance() {
+        permission.dismissGuidance()
+    }
+
+    private func loadPreview() async {
+        isTitleFocused = true
+        let fix = await currentLocation.routePreviewFix()
+        await coordinator.loadRoutePreview(id: session.id, currentFix: fix, manualOrigin: originStore.selectedOrigin)
     }
 
     private func routeContent(_ route: ResolvedRoute, buildings: [CampusMapContent.Building]) -> some View {
