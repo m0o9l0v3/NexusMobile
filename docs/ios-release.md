@@ -7,7 +7,7 @@ NexusMobile の iOS アプリ（`apps/nexus-ios/`）を、実機と TestFlight �
 | 項目 | 値 | 理由 |
 |---|---|---|
 | Bundle ID | `jp.nexus-app.mobile`（単体テストは `jp.nexus-app.mobile.Tests`、UI テストは `jp.nexus-app.mobile.UITests`） | オーナーのドメイン `nexus-app.jp` を逆にした形にした（オーナー決定）。旧 `dev.nexusapp.mobile` の `nexusapp.dev` は第三者のドメインである。ハイフンは Bundle ID で使える。なお旧 ID は Expo の頃にオーナーの有料のチームへ登録済みで、2026-11-16 の実機ビルドで登録できなかったのは、Xcode で別のチーム（個人のチーム）を選んでいたためと考えられる。旧 App ID は残しておく（消すと同じ ID を使い直せないことがある） |
-| アプリ版・ビルド番号 | `MARKETING_VERSION = 1.0`、`CURRENT_PROJECT_VERSION = 1` | アプリターゲットの設定。配布時は生成した Info.plist と照合する。App Store Connect ではビルド番号 `4` まで使用済み（2026-12-11）なので、次のアップロードは `5` 以降にする（4.2 の 3） |
+| アプリ版・ビルド番号 | `MARKETING_VERSION = 1.0`、`CURRENT_PROJECT_VERSION = 1` | アプリターゲットの設定。配布時は生成した Info.plist と照合する。App Store Connect ではビルド番号 `5` まで使用済み（2026-12-12）なので、次のアップロードは `6` 以降にする（4.2 の 3） |
 | 最低 iOS | `IPHONEOS_DEPLOYMENT_TARGET = 18.0` | プロジェクトの `NEXUS_IOS_DEPLOYMENT_TARGET` を参照する |
 | Release の接続先（`NexusAPIBaseURL`） | `https://api.nexus-app.jp` | 本番の配信エンドポイント（#23）。2026-11-16 に bundle 版 1 を配信中 |
 | Debug の接続先 | 空（未接続）のまま | 開発中の起動・試験で本番へ通信しないため。scheme「Nexus」は検討用データを使い通信しない。本番で確かめるときは `Local.xcconfig` に書く |
@@ -62,11 +62,11 @@ App Store Connect の記録、証明書、アカウントはオーナーが作�
 
 1. `develop` から出す版を決め、Mac で `Signing.xcconfig` があることを確かめる。
 2. Xcode で scheme「Nexus」、出力先「Any iOS Device (arm64)」を選び、**Product → Archive**（Release で作られる）。
-3. Organizer で **Distribute App → App Store Connect → Upload**。ビルド番号は同じ版の中で使い回せない。2026-12-11 までに `1`〜`4` を使ったので、次は `5` 以降にする（リポジトリの `CURRENT_PROJECT_VERSION` は `1` のまま）。
+3. Organizer で **Distribute App → App Store Connect → Upload**。ビルド番号は同じ版の中で使い回せない。2026-12-12 までに `1`〜`5` を使ったので、次は `6` 以降にする（リポジトリの `CURRENT_PROJECT_VERSION` は `1` のまま）。
    - Distribute App のオプションにある **「Manage Version and Build Number」はオフにする**。オンだと Organizer が古い Archive の番号も自動で増やし、どのコミットのビルドか分からなくなる（2026-11-28 の `1.0 (2)` は、PR #256 より前の `b4be8c8` の Archive がこの機能で番号を増やされたもの）。
    - ビルド番号は Archive の前に明示する。`CURRENT_PROJECT_VERSION` を増やす PR を入れるか、Xcode でアプリターゲットの Build（`CURRENT_PROJECT_VERSION`）を一時的に変えて Archive する（後者は変更をコミットしない）。
    - Upload の前に、Organizer で選んだ Archive の版・ビルド番号と作成日時が、出すコミットのものであることを確かめる。
-   - Archive はコマンドでも作れる（2026-12-11 の `1.0 (4)` で使用）: `xcodebuild archive -project apps/nexus-ios/Nexus.xcodeproj -scheme Nexus -configuration Release -destination 'generic/platform=iOS' -archivePath "~/Library/Developer/Xcode/Archives/<日付>/Nexus 1.0 (<番号>) <SHA>.xcarchive" -allowProvisioningUpdates CURRENT_PROJECT_VERSION=<番号>`。`~/Library/Developer/Xcode/Archives/` に置けば Organizer に出る。ただし `xcodebuild -exportArchive` での Upload は、Xcode にサインインしたアカウントを使えず失敗する（「App Store Connect access … is required」）。Upload は Organizer から行う。
+   - Archive はコマンドでも作れる（2026-12-11 の `1.0 (4)` で使用）: `xcodebuild archive -project apps/nexus-ios/Nexus.xcodeproj -scheme Nexus -configuration Release -destination 'generic/platform=iOS' -archivePath "~/Library/Developer/Xcode/Archives/<日付>/Nexus 1.0 (<番号>) <SHA>.xcarchive" -allowProvisioningUpdates CURRENT_PROJECT_VERSION=<番号>`。`~/Library/Developer/Xcode/Archives/` に置けば Organizer に出る。`xcodebuild -exportArchive`（`method` `app-store-connect`・`destination` `upload`・`manageAppVersionAndBuildNumber` `false`）での Upload は、2026-12-11 の `1.0 (4)` では Xcode のアカウントを使えず失敗した（「App Store Connect access … is required」）が、2026-12-12 の `1.0 (5)` では成功した。失敗したときは Organizer から Upload する。
 4. App Store Connect の **TestFlight** でビルドの処理を待つ。輸出コンプライアンス（暗号化）については [`Config/Info.plist`](../apps/nexus-ios/Config/Info.plist) に `ITSAppUsesNonExemptEncryption = false` を設定済み（使用する暗号は OS 標準の HTTPS 通信 `URLSession` と整合性検証用 SHA-256 `CryptoKit` のみ）。2026-11-28 の `1.0 (3)` では、この設定により輸出コンプライアンスの追加の質問は出なかった。
 5. **内部テスト**のグループを作り、App Store Connect のユーザーをテスターに加える。端末に TestFlight アプリを入れて招待を受ける。2026-11-28 に `1.0 (3)` を内部テストへ配布し、実機1台でインストール・起動を確認した（記録は [#87 の §7](verification/v1.0-integration-test.md#7-段階-b-の記入テンプレートオーナー用)）。
 6. 外部テスター（App Store Connect のユーザーでない人）に配るときや App Store 審査へ出すときは、ベータ版 App 審査とプライバシーポリシー URL（`https://www.nexus-app.jp/privacy/`）が必要。`/privacy/` は 2026-11-28 に本番へ反映済み（[`web-hosting.md`](web-hosting.md)）。外部テストは未実施。
