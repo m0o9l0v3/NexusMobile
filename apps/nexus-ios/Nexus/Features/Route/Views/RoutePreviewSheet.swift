@@ -29,6 +29,10 @@ private struct RoutePreviewSheet: View {
     /// 位置情報をまだ尋ねていない（「後で」を含む）とき、経路の前にアプリの説明をシートの中に出す
     /// （2026-12-12 オーナー決定）。答えを待ってから、現在地を出発地にして経路を読む。
     @State private var isAskingLocation = false
+    /// シートを開いたときの準備（`prepare()`）を済ませたか。`Group` に付けた `.task` は、説明と経路の表示が
+    /// 切り替わるたびに走り直す。走り直すと「後で」（`.deferred` も説明が要る状態）で説明へ戻ってしまうため、
+    /// 1つのシートでは一度だけにする（PR #279 のレビュー）。
+    @State private var hasPrepared = false
 
     private var result: RoutePreview? { store.previewResult }
     private var target: RoutePreviewTarget { result?.target ?? session.target }
@@ -109,6 +113,8 @@ private struct RoutePreviewSheet: View {
     /// シートを開いた。現在地を出発地に使えるよう、必要なら位置情報を尋ねてから経路を読む。
     /// 拒否・機能制限では尋ねず、現在地なしで読む（出発地は手で選んだ地点か正門）。
     private func prepare() async {
+        guard !hasPrepared else { return }
+        hasPrepared = true
         await permission.refresh()
         guard !Task.isCancelled else { return }
         if permission.state.needsExplanation {
