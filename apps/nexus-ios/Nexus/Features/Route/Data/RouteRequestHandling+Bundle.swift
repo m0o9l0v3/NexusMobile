@@ -152,14 +152,8 @@ extension RouteRequestHandling {
                         ?? (defaultOrigin == nil ? RoutePreviewOrigin.mainGate(in: graph) : nil)
                 }, savedMetadata: saved
             )
-            let buildings: [CampusMapContent.Building]
-            if case .accepted = outcome {
-                buildings = CampusMapContent(bundle: snapshot.bundle).buildings
-            } else {
-                buildings = []
-            }
             return RoutePreview(outcome: outcome, target: summary.map(RoutePreviewTarget.init(summary:)),
-                                buildings: buildings, savedMetadata: saved, bundleVersion: snapshot.bundle.meta.bundleVersion)
+                                savedMetadata: saved, bundleVersion: snapshot.bundle.meta.bundleVersion)
         }
         return handler
     }

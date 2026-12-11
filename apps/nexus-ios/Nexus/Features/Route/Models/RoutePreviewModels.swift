@@ -19,7 +19,6 @@ struct RoutePreviewTarget: Equatable, Sendable {
 struct RoutePreview: Equatable, Sendable {
     var outcome: RouteRequestOutcome
     var target: RoutePreviewTarget? = nil
-    var buildings: [CampusMapContent.Building] = []
     var savedMetadata: NexusSavedMetadata? = nil
     var bundleVersion: Int64? = nil
 

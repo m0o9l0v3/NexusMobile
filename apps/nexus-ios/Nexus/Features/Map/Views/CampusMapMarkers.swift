@@ -104,18 +104,23 @@ struct CampusMapRouteMark: View {
     var body: some View {
         mark
             .nexusElevation(.level2)
-            // ラベルを大きくしても、ノードの中心・目的地ピンの先端を地図の座標に合わせる。
+            // ラベルを大きくしても、ノードの中心を地図の座標に合わせる。
+            // 目的地はピンの形で分かるため、ラベルを付けない（2026-12-12 オーナー決定）。
             .overlay(alignment: .top) {
-                Text(isOrigin ? "出発" : "目的地")
-                    .font((emphasizesLabel ? Font.caption : .caption2).weight(.bold))
-                    .foregroundStyle(.primary)
-                    .fixedSize()
-                    .padding(.horizontal, NexusTheme.spacing4)
-                    .background(NexusTheme.cardSurface, in: Capsule())
-                    .overlay { Capsule().strokeBorder(NexusTheme.border, lineWidth: 1) }
-                    .alignmentGuide(.top) { $0[.bottom] + NexusTheme.spacing4 }
-                    .accessibilityHidden(true)
+                if isOrigin { originLabel }
             }
+    }
+
+    private var originLabel: some View {
+        Text("出発")
+            .font((emphasizesLabel ? Font.caption : .caption2).weight(.bold))
+            .foregroundStyle(.primary)
+            .fixedSize()
+            .padding(.horizontal, NexusTheme.spacing4)
+            .background(NexusTheme.cardSurface, in: Capsule())
+            .overlay { Capsule().strokeBorder(NexusTheme.border, lineWidth: 1) }
+            .alignmentGuide(.top) { $0[.bottom] + NexusTheme.spacing4 }
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder

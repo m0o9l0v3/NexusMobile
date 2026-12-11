@@ -29,6 +29,19 @@ extension View {
         }
     }
 
+    /// シートの背景。
+    ///
+    /// iOS 26 以降は背景を指定せず、OS 標準の Liquid Glass のシートにする（`presentationBackground` を
+    /// 付けるとガラスが置き換わるため）。iOS 18 はこれまでどおり不透明のカード色にする。
+    @ViewBuilder
+    func nexusSheetBackground() -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            self.presentationBackground(NexusTheme.cardSurface)
+        }
+    }
+
     /// 地図上などに浮くパネルやカプセルの Liquid Glass 外観。
     ///
     /// iOS 26 以降は `.glassEffect`、iOS 18 は標準マテリアル・枠線・Elevation で互換表示する。

@@ -22,8 +22,6 @@ final class GSIAttributionTests: XCTestCase {
         XCTAssertEqual(GSIAttribution.mapShortNotice, "建物：基盤地図情報を加工　\(requiredNotice)")
         XCTAssertTrue(GSIAttribution.mapShortNotice.contains(requiredNotice))
         XCTAssertTrue(GSIAttribution.mapShortNotice.hasSuffix(requiredNotice))
-        XCTAssertEqual(GSIAttribution.routePreviewNotice, GSIAttribution.mapShortNotice)
-        XCTAssertTrue(GSIAttribution.routePreviewNotice.contains(requiredNotice))
     }
 
     func testAboutParagraphsContainUsageRequiredNoticeAndModificationStatement() {

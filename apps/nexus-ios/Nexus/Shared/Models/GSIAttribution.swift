@@ -23,11 +23,6 @@ enum GSIAttribution {
         mapShortNotice(approvalNumber: approvalNumber)
     }
 
-    /// 経路プレビューのミニ地図下に表示する短い出典表記。
-    static var routePreviewNotice: String {
-        mapShortNotice(approvalNumber: approvalNumber)
-    }
-
     /// 案内タブ「このアプリについて」に掲載する測量法第 30 条に基づく出典表記（K-3 §4.1）。
     static var aboutParagraphs: [String] {
         fullNoticeParagraphs(approvalNumber: approvalNumber)
