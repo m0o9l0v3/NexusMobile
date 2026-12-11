@@ -1,55 +1,126 @@
 name: ci
 
 on:
+  # 作業ブランチは pull_request で検証し、同じコミットの重複実行を避ける。
   push:
+    branches: [main, develop]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-verify-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  branch-policy-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check source branch name
+        shell: bash
+        run: |
+          branch="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          case "$branch" in
+            main|develop|feature/*|fix/*|hotfix/*|docs/*|chore/*|refactor/*|test/*|codex/*|claude/*) echo "Allowed: $branch" ;;
+            *) echo "Disallowed branch: $branch" >&2; exit 1 ;;
+          esac
 
   api-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        id: dotnet
         with:
           dotnet-version: 8.0.x
+      # ランナーの既定の SDK（ubuntu-26.04 では .NET 11）ではなく、入れた SDK 8 で build する。
+      # global.json はチェックアウトの外（runner.workspace）に置き、リポジトリには持たない
+      # （手元の開発環境の SDK を縛らないため）。
+      - name: Pin .NET SDK 8 outside the checkout
+        run: dotnet new globaljson --sdk-version "${{ steps.dotnet.outputs.dotnet-version }}" --roll-forward latestPatch --output "${{ runner.workspace }}" --force && dotnet --version
       - run: dotnet restore Nexus.sln
       - run: dotnet build Nexus.sln --no-restore
-      - run: dotnet test apps/admin-api-tests/AdminApi.Tests.csproj --no-build
+      - run: dotnet test apps/public-api.Tests/PublicApi.Tests.csproj --no-build
+      # NexusStudio のテストとの突合が済むまでの一時的な退避先（E8-7 r1 D-6）
+      - run: dotnet test tools/map-validation-legacy/MapValidationLegacy.Tests.csproj --no-build
+      - run: dotnet publish apps/public-api/PublicApi.csproj --no-restore -c Release -o /tmp/nexus-public-publish
+      - name: public-api の publish に admin-api と JWT・QR の依存が入っていないこと（E8-7 r1）
+        run: "! ls /tmp/nexus-public-publish | grep -E '^(AdminApi|QRCoder|JsonSchema|Json\\.More|JetBrains|NetTopologySuite|Microsoft\\.AspNetCore\\.Authentication\\.JwtBearer|Microsoft\\.IdentityModel|System\\.IdentityModel)'"
+      - run: mkdir -p artifacts/database && dotnet run --project tools/database/Nexus.Database.csproj --no-build -- script artifacts/database/migrate.sql
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mobile-migration-sql
+          path: artifacts/database/migrate.sql
+          retention-days: 7
+
+  database-backup-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python tools/database/test_backup_transfer.py
+      - run: python deploy/test_public_api_image.py
+      - run: bash -n deploy/database/entrypoint.sh deploy/database/backup.sh deploy/database/backup-host.sh deploy/database/compose-production.sh
+      - run: bash -n tools/dev-secrets.sh
+      - run: "! grep -nE 'CHANGE_ME|nexus_password' docker-compose.yml"
+      - name: Compose requires generated secrets
+        run: |
+          ! docker compose -f docker-compose.yml config -q 2>/dev/null
+          bash tools/dev-secrets.sh
+          docker compose -f docker-compose.yml config -q
 
   public-api-readonly-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify public-api has no unsanctioned writes
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify public API write boundary
+        shell: bash
         run: |
-          MATCHES=$(grep -rn --include="*.cs" --exclude-dir=bin --exclude-dir=obj \
-            "SaveChangesAsync\|SaveChanges()" \
-            apps/public-api \
-            | grep -v "apps/public-api/Services/LogPersistenceService.cs:" || true)
-          if [ -n "$MATCHES" ]; then
-            echo "ERROR: public-api内で許可されていないSaveChangesが呼ばれています。書き込みはadmin-apiの責務です（例外: visit_logs監査ログ書き込みを担うLogPersistenceServiceのみ許可）。"
-            echo "$MATCHES"
-            exit 1
-          fi
+          matches=$(grep -rn --include='*.cs' --exclude-dir=bin --exclude-dir=obj \
+            'SaveChangesAsync\|SaveChanges()' apps/public-api \
+            | grep -v 'apps/public-api/Services/LogPersistenceService.cs:' || true)
+          if [ -n "$matches" ]; then echo "$matches"; exit 1; fi
 
-  mobile-check:
+  map-dataset-check:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/mobile-ios
+        working-directory: tools/map-dataset
     steps:
-      - uses: actions/checkout@v4
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
-          check-latest: true
-      - name: Verify npm availability
-        run: |
-          node --version
-          which npm || true
-          npm --version
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run lint --if-present
+      - run: npm test
+
+  web-check:
+    # 公開サイト web/（#131）の型検査とビルド。リポジトリは npm workspaces（ルート package.json の
+    # "workspaces": ["web"]）で、ロックファイルはルートの package-lock.json だけ。
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck --workspace web
+      - run: npm run build --workspace web
+
+  image-build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: docker build -f apps/public-api/Dockerfile .
+      - run: docker build -f deploy/database/Dockerfile deploy/database
+
+  # iOS アプリ（apps/nexus-ios）のビルド・テストは GitHub では行わない（2026-12-11 オーナー決定）。
+  # 変更のたびに作業者（開発用 Mac・エージェント）が手元で単体テストと必要な UI テストを走らせ、PR に結果を書く。
+  # 手順は docs/ios-ci.md。

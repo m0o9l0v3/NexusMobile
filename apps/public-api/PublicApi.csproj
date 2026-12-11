@@ -17,6 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\\admin-api\\AdminApi.csproj" />
+    <ProjectReference Include="..\\nexus-data\\Nexus.Data.csproj" />
   </ItemGroup>
 </Project>

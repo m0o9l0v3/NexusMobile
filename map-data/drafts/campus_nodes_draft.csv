@@ -1,0 +1,41 @@
+node_id,legacy_label,node_kind,connected_buildings,name,measurement_note,status
+campus_n_001,N01,junction,,正門,正門ゲート中央（起点 0.0 m）,confirmed
+campus_n_002,N02,junction,,正門前広場,広場中央の動線交点（N01から南下）,confirmed
+campus_n_003,N03,junction,,男子寮東の角,男子寮(lbh)東側の曲がり角（東側外周北分岐へ続く分岐）,confirmed
+campus_n_004,N04,junction,,食堂・女子寮前の曲がり角,食堂・女子寮前の通路から食堂南・アリーナ東方面へ続く角,confirmed
+campus_n_005,N05,junction,,Da Vinci Hall前,西側ルートからDa Vinci Hall東側の入口へ分かれる点,confirmed
+campus_n_006,N06,entrance_approach,ctc2,CTC2前,CTC2入口正面（東側の辺の中点前）,confirmed
+campus_n_007,N07,entrance_approach,ab,管理棟前,管理棟(ab)入口正面,confirmed
+campus_n_008,N08,entrance_approach,mb|ptb|aptr,教室棟前,教室棟(mb)入口正面（ptb・aptrは屋内連絡）,confirmed
+campus_n_009,N09,junction,,東側外周北分岐,N02/食堂側と東側外周バイパスがつながる角,confirmed
+campus_n_010,N10,junction,,格納庫北分岐,東側メイン通り上で東へ階段（格納庫方面）へ分かれる分岐点,confirmed
+campus_n_011,N11,entrance_approach,hgr_a|hgr_b,格納庫A・B前,不使用（格納庫A・Bの入口前を campus_n_020・campus_n_021 に分割。IDは再利用しない）,retired
+campus_n_012,N12,junction,,エプロン南分岐,格納庫エプロン南端から技能審査棟方面へ抜ける分岐,confirmed
+campus_n_013,N13,entrance_approach,sab,技能審査棟前,最南端の技能審査棟(sab)入口正面,confirmed
+campus_n_014,,junction,,教室棟前の分岐,,confirmed
+campus_n_015,,junction,,男子寮・食堂の分岐,,confirmed
+campus_n_016,,junction,,管理棟東の道の分岐,不使用（campus_n_010 格納庫北分岐へ一本化。IDは再利用しない）,retired
+campus_n_017,,junction,,管理棟前の分岐,管理棟前・管理棟東の分岐・教室棟前へ分かれる分岐点,confirmed
+campus_n_018,,junction,,管理棟北の合流,不使用（管理棟・教室棟前広場の整理により廃止。IDは再利用しない）,retired
+campus_n_019,,junction,,教室棟北の分岐,不使用（管理棟・教室棟前広場の整理により廃止。IDは再利用しない）,retired
+campus_n_020,,entrance_approach,hgr_a,格納庫A前,,confirmed
+campus_n_021,,entrance_approach,hgr_b,格納庫B前,,confirmed
+campus_n_022,,junction,,格納庫へ下りる分岐,,confirmed
+campus_n_023,,junction,,食堂南・アリーナ東の分岐,,confirmed
+campus_n_024,,junction,,CTC東の合流,,confirmed
+campus_n_025,,junction,,教室棟東の分岐,不使用（管理棟・教室棟前広場の整理により廃止。IDは再利用しない）,retired
+campus_n_026,,junction,,アリーナ前,アリーナ東の道からアリーナの入口へ分かれる点,confirmed
+campus_n_027,,junction,,CTC前,アリーナ東の道からCTC東側の入口へ分かれる点,confirmed
+campus_n_028,,entrance_approach,lbh,男子寮（リンドバーグホール）前,男子寮(lbh)南側の入口正面,confirmed
+campus_n_029,,junction,,CTC2前分岐,西側ルートからCTC2前へ分かれる分岐点,confirmed
+campus_n_030,,junction,,管理棟東の分岐,管理棟前からの通路と東側メイン通りが合流する分岐点（階段上端の南）,confirmed
+campus_n_031,,junction,,男子寮入口の分岐,男子寮東の角へ続く通路から男子寮入口前へ分かれる分岐点,confirmed
+campus_n_032,,junction,,女子寮入口の分岐,食堂・女子寮前の通路から女子寮東側の入口へ分かれる点,confirmed
+campus_n_033,,entrance_approach,amh,女子寮東側の入口,女子寮の東側の辺の中点,confirmed
+campus_n_034,,entrance_approach,dvh,Da Vinci Hall東側の入口,Da Vinci Hall前の分岐から東側の辺に下ろした垂線の足,confirmed
+campus_n_035,,entrance_approach,ctc_main,CTC東側の入口,CTC前の分岐から東側の辺に下ろした垂線の足,confirmed
+campus_n_036,,junction,,食堂入口の分岐,食堂入口から食堂・女子寮前の通路に下ろした垂線の足,confirmed
+campus_n_037,,entrance_approach,dh,食堂の入口,オーナー指定の入口位置,confirmed
+campus_n_038,,junction,,機体実習室入口の分岐,機体実習室入口から技能審査棟方面の経路に下ろした垂線の足,confirmed
+campus_n_039,,entrance_approach,aptr,機体実習室の入口,オーナー指定の入口位置,confirmed
+campus_n_040,,entrance_approach,ar,アリーナの入口,オーナー指定の入口位置,confirmed

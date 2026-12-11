@@ -5,11 +5,18 @@ using AdminApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.EntityFrameworkCore;
+using PublicApi.Controllers;
 using PublicApi.Infrastructure;
+using PublicApi.RateLimiting;
 using PublicApi.Services;
+using PublicApi.Services.Delivery;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+DatabaseRuntimeConfiguration.LoadSecretFiles(builder.Configuration);
+var databaseConnection = DatabaseRuntimeConfiguration.ResolveConnection(builder.Configuration, builder.Environment.IsDevelopment(), publicApi: true);
+if (!builder.Environment.IsDevelopment())
+    DatabaseRuntimeConfiguration.RequireSecret(builder.Configuration, "AuditLog:HashKey");
 
 builder.Host.UseSerilog((context, services, config) =>
 {
@@ -20,38 +27,32 @@ builder.Host.UseSerilog((context, services, config) =>
 });
 
 builder.Services.AddProblemDetails();
+builder.Services.AddNexusRateLimiting(builder.Configuration);
 builder.Services.Configure<ApiBehaviorOptions>(options => options.SuppressModelStateInvalidFilter = true);
 builder.Services.Configure<AuditLogOptions>(builder.Configuration.GetSection(AuditLogOptions.SectionName));
 
 var dbProvider = builder.Configuration.GetValue<string>("DatabaseProvider")?.ToLowerInvariant();
-var adminDbConnection = builder.Configuration.GetConnectionString("AdminDatabase");
-var publicApiReadOnlyConnection = builder.Configuration.GetConnectionString("PublicApiReadOnly");
-if (string.IsNullOrWhiteSpace(publicApiReadOnlyConnection))
-{
-    publicApiReadOnlyConnection = null;
-}
 
 builder.Services.AddDbContext<AdminDbContext>(options =>
 {
     if (dbProvider == "sqlite")
     {
-        options.UseSqlite(adminDbConnection ?? "Data Source=public-dev.db");
+        options.UseSqlite(databaseConnection);
         return;
     }
 
-    // PublicApiReadOnly is populated only once the nexus_public_readonly DB role is wired up
-    // in production (see docs/deploy-public-api-readonly-role.md); until then this falls back
-    // to AdminDatabase so docker-compose and existing deployments keep working unchanged.
-    options.UseNpgsql(publicApiReadOnlyConnection ?? adminDbConnection ?? throw new InvalidOperationException("ConnectionStrings:PublicApiReadOnly or ConnectionStrings:AdminDatabase is required."));
+    options.UseNpgsql(databaseConnection);
 });
 
+// 公開サイトの死活表示（#131）だけがブラウザから呼ぶ。許可は GET /health に限り、
+// 既定のポリシーは置かない（ログ送信などには CORS ヘッダーを付けない。E8-7 C-1、#72）。
+const string PublicSiteHealthCorsPolicy = "PublicSiteHealth";
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowFrontend", policy =>
+    options.AddPolicy(PublicSiteHealthCorsPolicy, policy =>
     {
         policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>())
-            .AllowAnyHeader()
-            .AllowAnyMethod();
+            .WithMethods(HttpMethods.Get);
     });
 });
 
@@ -60,7 +61,17 @@ builder.Services.AddScoped<LogPersistenceService>();
 builder.Services.AddScoped<NearbyQueryService>();
 builder.Services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
 builder.Services.AddHostedService<QueuedHostedService>();
-builder.Services.AddSingleton<PublicApi.Services.Navigation.NavigationDataStore>();
+builder.Services.Configure<ParticipantBundleOptions>(builder.Configuration.GetSection(ParticipantBundleOptions.SectionName));
+builder.Services.AddSingleton<ParticipantBundleCache>();
+if (dbProvider == "sqlite")
+{
+    // delivery スキーマは PostgreSQL にしかない（E2-5 §3.1）。SQLite の開発環境では未公開として扱う。
+    builder.Services.AddScoped<IParticipantBundleRepository, NotPublishedParticipantBundleRepository>();
+}
+else
+{
+    builder.Services.AddScoped<IParticipantBundleRepository, PostgresParticipantBundleRepository>();
+}
 
 builder.Services.AddControllers()
     .ConfigureApplicationPartManager(manager =>
@@ -83,6 +94,8 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
@@ -93,9 +106,18 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseCors("AllowFrontend");
+app.UseCors();
+app.UseRateLimiter();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
+    .RequireCors(PublicSiteHealthCorsPolicy)
+    .DisableRateLimiting();
 app.MapControllers();
+
+if (!app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    await DatabaseReadiness.CheckAsync(scope.ServiceProvider.GetRequiredService<AdminDbContext>(), publicApi: true);
+}
 
 app.Run();

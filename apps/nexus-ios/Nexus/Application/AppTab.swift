@@ -1,0 +1,42 @@
+import SwiftUI
+
+enum AppTab: String, CaseIterable, Identifiable {
+    case home
+    case map
+    case guide
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .home:
+            return "ホーム"
+        case .map:
+            return "マップ"
+        case .guide:
+            return "案内"
+        }
+    }
+
+    var systemImageName: String {
+        switch self {
+        case .home:
+            return "house"
+        case .map:
+            return "map"
+        case .guide:
+            return "info.circle"
+        }
+    }
+
+    var assetImageName: String? {
+        switch self {
+        case .map:
+            return "MapTabIcon"
+        case .guide:
+            return "GuideTabIcon"
+        case .home:
+            return nil
+        }
+    }
+}
