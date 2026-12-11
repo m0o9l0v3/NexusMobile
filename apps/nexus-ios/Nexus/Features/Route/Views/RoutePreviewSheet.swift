@@ -8,9 +8,8 @@ extension View {
         })) { session in
             RoutePreviewSheet(session: session, store: store, currentLocation: model.currentLocation,
                               originStore: model.routeOriginStore, coordinator: model.coordinator())
-                .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(NexusTheme.cardSurface)
+                .nexusSheetBackground()
                 .presentationBackgroundInteraction(.disabled)
                 .presentationContentInteraction(.scrolls)
         }
@@ -33,6 +32,8 @@ private struct RoutePreviewSheet: View {
     /// 切り替わるたびに走り直す。走り直すと「後で」（`.deferred` も説明が要る状態）で説明へ戻ってしまうため、
     /// 1つのシートでは一度だけにする（PR #279 のレビュー）。
     @State private var hasPrepared = false
+    /// 経路の要約の高さ。シートをこの高さに合わせる（2026-12-12 オーナー決定でミニ地図を外し、シートを中身の分だけにした）。
+    @State private var previewContentHeight: CGFloat?
 
     private var result: RoutePreview? { store.previewResult }
     private var target: RoutePreviewTarget { result?.target ?? session.target }
@@ -49,7 +50,15 @@ private struct RoutePreviewSheet: View {
                 previewContent
             }
         }
+        .presentationDetents([sheetDetent])
         .task { await prepare() }
+    }
+
+    /// 位置情報の説明はこれまでどおり画面の半分。経路の要約は中身の高さに合わせる。
+    /// 大きな文字で画面に収まらないときは OS が上限で止め、中身はシートの中でスクロールする。
+    private var sheetDetent: PresentationDetent {
+        guard !isAskingLocation, let previewContentHeight else { return .medium }
+        return .height(previewContentHeight)
     }
 
     private var previewContent: some View {
@@ -75,7 +84,7 @@ private struct RoutePreviewSheet: View {
                         SavedContentBannerView(metadata: saved)
                     }
                     if let route = result.destination?.resolvedRoute {
-                        routeContent(route, buildings: result.buildings)
+                        routeContent(route)
                     } else if result.outcome.isBundleExpired {
                         NexusStatusView(message: result.statusMessage) {
                             Task {
@@ -87,8 +96,9 @@ private struct RoutePreviewSheet: View {
                         NexusStatusView(message: result.statusMessage)
                     }
                 } else {
+                    // 経路の要約とほぼ同じ高さにして、読み終えたときにシートの高さが大きく変わらないようにする。
                     ProgressView("経路を確認中")
-                        .frame(maxWidth: .infinity, minHeight: 154)
+                        .frame(maxWidth: .infinity, minHeight: 112)
                 }
 
                 Button {
@@ -104,6 +114,7 @@ private struct RoutePreviewSheet: View {
             .padding(.horizontal, NexusTheme.contentPadding)
             .padding(.top, NexusTheme.spacing20)
             .padding(.bottom, NexusTheme.spacing8)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { previewContentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
     }
@@ -154,27 +165,11 @@ private struct RoutePreviewSheet: View {
         await coordinator.loadRoutePreview(id: session.id, currentFix: fix, manualOrigin: originStore.selectedOrigin)
     }
 
-    private func routeContent(_ route: ResolvedRoute, buildings: [CampusMapContent.Building]) -> some View {
+    private func routeContent(_ route: ResolvedRoute) -> some View {
         let duration = RouteSummaryFormatter.formatWalkingDuration(seconds: route.totalEstimatedSeconds)
         let distance = RouteSummaryFormatter.formatDistance(meters: route.totalDistanceMeters)
 
         return VStack(alignment: .leading, spacing: NexusTheme.spacing8) {
-            RoutePreviewMap(route: route, buildings: buildings)
-                .frame(height: 154)
-                .clipShape(RoundedRectangle(cornerRadius: NexusTheme.controlCornerRadius))
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-
-            // 承認条件(1) の明示字句を欠けさせないよう、大きな文字サイズでは折り返す。
-            Text(GSIAttribution.routePreviewNotice)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .minimumScaleFactor(0.75)
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.trailing)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .accessibilityIdentifier("route.preview.gsiAttribution")
-
             Text("出発地：\(route.origin.label)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)

@@ -95,7 +95,6 @@ final class RoutePreviewTests: XCTestCase {
             XCTAssertEqual(result.outcome, expected)
             XCTAssertEqual(result.statusMessage, expected.statusMessage)
             XCTAssertNil(result.destination)
-            XCTAssertTrue(result.buildings.isEmpty)
 
             await harness.coordinator.startPreviewedRoute(id: session.id)
             XCTAssertEqual(harness.routeStore.previewSession?.id, session.id)
@@ -209,7 +208,6 @@ final class RoutePreviewTests: XCTestCase {
         let result = try XCTUnwrap(harness.routeStore.previewResult)
         XCTAssertEqual(result.savedMetadata?.bundleVersion, 42)
         XCTAssertEqual(result.savedMetadata?.title, "保存版（最新未確認）")
-        XCTAssertFalse(result.buildings.isEmpty)
         await harness.coordinator.startPreviewedRoute(id: session.id)
         XCTAssertEqual(harness.routeStore.activeRoute?.bundleVersion, 42)
         XCTAssertEqual(harness.routeStore.activeDestination?.savedMetadata, result.savedMetadata)
