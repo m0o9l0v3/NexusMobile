@@ -3,7 +3,7 @@
 > **開発の正本:** [GitHub repository](https://github.com/m0o9l0v3/NexusMobile)
 > このGitLab repositoryはSecondary/DRバックアップです。通常の開発・Issue/PR管理はGitHubで行ってください。Git refsはVPSから約15分ごと、Issue・PR等のメタデータは毎時バックアップされます。GitLabへの直接pushやIssueの手編集は避けてください。
 
-オープンキャンパス向けの総合支援プラットフォームです。参加者向け iOS アプリ（SwiftUI）・公開サイトと、それらを支える .NET の公開 API で構成されています。公開データの編集と公開は NexusStudio が担います。管理ポータル（旧 `apps/admin-web/`）と管理 API（旧 `apps/admin-api/`）は v1.0 の本番に置かないと決め（[E8-7 C-4](docs/decisions/E8-7-production-cors-origins.md)）、2026-11-14 に削除しました（admin-api は [E8-7 r1](docs/decisions/E8-7-r1-admin-api-removal.md)）。将来的には「Nexus AI Ecosystem」として、エージェント型コパイロット基盤へ発展させることを視野に入れた卒業研究プロジェクトです。
+オープンキャンパス向けの総合支援プラットフォームです。参加者向け iOS アプリ（SwiftUI）・公開サイトと、それらを支える .NET の公開 API で構成されています。公開データの編集と公開は NexusStudio が担います。管理ポータル（旧 `apps/admin-web/`）と管理 API（旧 `apps/admin-api/`）は v1.0 の本番に置かないと決め（[E8-7 C-4](docs/decisions/E8-7-production-cors-origins.md)）、2026-11-14 に削除しました（admin-api は [E8-7 r1](docs/decisions/E8-7-r1-admin-api-removal.md)）。将来的には「Nexus AI Ecosystem」として、エージェント型コパイロット基盤へ発展させることを視野に入れています。
 
 v1.0 の包含・除外とリリース条件は [`docs/v1.0-scope.md`](docs/v1.0-scope.md) を正とします。参加者向けアプリ機能は iOS に限定し、`web/` はアプリの告知・開発状況・サーバー状況・技術説明を掲載する公開サイトにします。iOS 限定の決定経緯は [GitHub Issue #7](https://github.com/m0o9l0v3/NexusMobile/issues/7)、公開サイトと QR パラメーターの挙動は [GitHub Issue #131](https://github.com/m0o9l0v3/NexusMobile/issues/131) を参照してください。
 
