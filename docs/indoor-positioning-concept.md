@@ -6,7 +6,7 @@
 - 起案日: 2026-10-24
 - 前提の背景:
   - 旧 `apps/sensor-lab-ios/`（気圧センサー `CMAltimeter` 単体による階層移動検証アプリ）は、本番接続の見通しおよび単体検証アプリとしての将来性がないため凍結・撤去済み（コミット `482bed5`）。
-  - 卒業研究の残り期間（約2年）で実装・実証・評価まで完結でき、かつ将来 Android 版へ展開した際に **「iOS 固有の API や上位機種専用のセンサー（気圧計・UWB・LiDAR 等）を前提としない」** 方式を採用する。
+  - 1人体制で実装・実証まで完結でき、かつ将来 Android 版へ展開した際に **「iOS 固有の API や上位機種専用のセンサー（気圧計・UWB・LiDAR 等）を前提としない」** 方式を採用する。
 - 関連文書・契約:
   - [`docs/v1.0-scope.md`](v1.0-scope.md)（v1.0 製品境界）
   - [`docs/decisions/E1-4-r1-destination-features.md`](decisions/E1-4-r1-destination-features.md)（GeoJSON payload 契約 2.0.0）
@@ -144,13 +144,13 @@ enum TrackingConfidence: Equatable, Sendable {
 
 ---
 
-## 5. 段階的な検証・導入ステップ（卒業研究 2 年計画との整合）
+## 5. 段階的な検証・導入ステップ
 
 1. **Step 1（v1.0 リリース後・E5）：基準データと手動・入口起点の屋内経路案内を整備する**
    - v1.0 の屋外地図・屋外経路を基盤に、E5 で屋内 SVG フロアマップ、正式入口との接続、手動進行の案内を整備する（[#223](https://github.com/m0o9l0v3/NexusMobile/issues/223)）。
 2. **Step 2（v1.0 後・Phase 1 前半）：`IndoorGraphTracker` の純粋ロジック実装と単体リプレイ検証**
    - 実機センサーをつなぐ前に、`NexusTests` 上で `MapGeoJSON`（`mb` / `ptb` の屋内グラフ）と模擬イベント列（`[anchorConfirmed, stepAdvanced(5.0), turnDetected(85.0), ...]`）を入力し、期待どおりにステップ進行・誤差リセット・逸脱判定が動くことを単体テストで証明する。
 3. **Step 3（Phase 1 後半）：iOS 実機での `CMPedometer` / `CMDeviceMotion` アダプタ接続と校舎内実証**
-   - `apps/nexus-ios/` の Route 機能にセンサーアダプタを注入し、実際の校舎（`mb` / `ptb`）を歩いて「歩数のみ」「歩数＋相対回転角」「QR チェックポイント併用」の到着率・ステップ一致率を比較計測する（卒業研究の評価実験データとしても活用可能）。
+   - `apps/nexus-ios/` の Route 機能にセンサーアダプタを注入し、実際の校舎（`mb` / `ptb`）を歩いて「歩数のみ」「歩数＋相対回転角」「QR チェックポイント併用」の到着率・ステップ一致率を比較計測する。
 4. **Step 4（将来）：Android 版への同一アルゴリズム展開**
    - Step 2 で確立した `IndoorPositionEvent` → `IndoorTrackingState` の状態マシンとテストケースをそのまま Kotlin へ移植し、`TYPE_STEP_DETECTOR` / `TYPE_GAME_ROTATION_VECTOR` を接続する。
