@@ -1,4 +1,4 @@
-# E2-6: 地点の写真の表示と配信の方針
+# E2-8: 地点の写真の表示と配信の方針
 
 - 区分: E2（配信）・iOS / Issue: [#287](https://github.com/m0o9l0v3/NexusMobile/issues/287)（まとめ）、[#288](https://github.com/m0o9l0v3/NexusMobile/issues/288)、[#289](https://github.com/m0o9l0v3/NexusMobile/issues/289)、[NexusStudio#73](https://github.com/m0o9l0v3/NexusStudio/issues/73)、[NexusInfra#35](https://github.com/m0o9l0v3/NexusInfra/issues/35)
 - 依存: [E2-5](E2-5-participant-data-delivery-v2.md)、[E5-0](E5-0-indoor-map-approach.md)
