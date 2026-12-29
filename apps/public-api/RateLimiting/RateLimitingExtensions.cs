@@ -34,13 +34,13 @@ public static class RateLimitingExtensions
                     return;
 
                 forwarded.KnownProxies.Clear();
-                forwarded.KnownNetworks.Clear();
+                forwarded.KnownIPNetworks.Clear();
                 foreach (var proxy in options.KnownProxies)
                     forwarded.KnownProxies.Add(IPAddress.Parse(proxy));
                 foreach (var network in options.KnownNetworks)
                 {
                     var parts = network.Split('/', 2);
-                    forwarded.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(IPAddress.Parse(parts[0]), int.Parse(parts[1])));
+                    forwarded.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse(parts[0]), int.Parse(parts[1])));
                 }
             });
 

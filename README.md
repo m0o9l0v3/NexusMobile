@@ -16,7 +16,7 @@ Nexus/
 ├── web/                      # 公開サイト（React + Vite + Tailwind、#131。トップ＋3ページ、作成中）
 ├── apps/
 │   ├── nexus-data/           # DB の形・移行・起動時の DB 検査・監査ログのチェーン（Nexus.Data）
-│   ├── public-api/           # 公開 API（ASP.NET Core 8）
+│   ├── public-api/           # 公開 API（ASP.NET Core 10）
 │   ├── public-api.Tests/     # 公開 API テスト
 │   └── nexus-ios/            # 現行 iOS アプリ（Swift / SwiftUI、Nexus.xcodeproj）
 ├── openapi/                  # Public API OpenAPI 定義（public.yaml）
@@ -45,7 +45,7 @@ React 18 + Vite + Tailwind CSS v4 で構築する公開 Web です（#131）。�
 
 ### 公開 API（`apps/public-api/`）
 
-ASP.NET Core 8 Web API。認証なし。DB の型と移行は `apps/nexus-data`（`Nexus.Data`）を ProjectReference で使い、書き込みは参加者ログ（`visit_logs`）の INSERT だけです。ログ受信は Serilog でバックグラウンドキューに流し込みます。
+ASP.NET Core 10 Web API。認証なし。DB の型と移行は `apps/nexus-data`（`Nexus.Data`）を ProjectReference で使い、書き込みは参加者ログ（`visit_logs`）の INSERT だけです。ログ受信は Serilog でバックグラウンドキューに流し込みます。
 
 **エンドポイント**
 
@@ -89,7 +89,7 @@ Phase 0 センサー検証アプリ `apps/sensor-lab-ios/` は試験段階の構
 ### 前提バージョン
 
 - Node.js 20+
-- .NET SDK 8.0+
+- .NET SDK 10.0+
 - Xcode 16 以降（SwiftUI iOS アプリのビルド・実行）
 - PostgreSQL 15（Docker 利用の場合は不要）
 
@@ -216,7 +216,7 @@ YAML をコードから再生成する例:
 ```bash
 dotnet tool install --global Swashbuckle.AspNetCore.Cli
 
-swagger tofile --yaml ./apps/public-api/bin/Debug/net8.0/PublicApi.dll v1 \
+swagger tofile --yaml ./apps/public-api/bin/Debug/net10.0/PublicApi.dll v1 \
   > ./openapi/public.yaml
 ```
 

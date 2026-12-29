@@ -20,7 +20,7 @@ Nexus/
 ├── web/                # 公開サイト（React 18 + Vite + Tailwind v4、#131。トップ＋3ページ、作成中）
 ├── apps/
 │   ├── nexus-data/       # Nexus.Data：DB の形・移行・起動時の DB 検査・監査ログのチェーン（名前空間は AdminApi.* のまま）
-│   ├── public-api/       # 公開API（ASP.NET Core 8, 認証なし・読み取り専用）
+│   ├── public-api/       # 公開API（ASP.NET Core 10, 認証なし・読み取り専用）
 │   ├── public-api.Tests/
 │   └── nexus-ios/        # 現行 iOS アプリ（Swift / SwiftUI）
 ├── openapi/public.yaml   # Public API OpenAPI定義
@@ -34,8 +34,8 @@ Nexus/
 | Area | Stack |
 |---|---|
 | 公開サイト | React 18 + Vite + Tailwind CSS v4（旧 PWA は 2026-10-25 に削除） |
-| DB | EF Core 8（SQLite/PostgreSQL切替）。`apps/nexus-data`（Nexus.Data）に集約 |
-| 公開API | ASP.NET Core 8, Serilog。Nexus.Data を ProjectReference で使い、書き込みは `visit_logs` の INSERT だけ |
+| DB | EF Core 10（SQLite/PostgreSQL切替）。`apps/nexus-data`（Nexus.Data）に集約 |
+| 公開API | ASP.NET Core 10, Serilog。Nexus.Data を ProjectReference で使い、書き込みは `visit_logs` の INSERT だけ |
 | iOS | SwiftUI / Xcode（`apps/nexus-ios/`、ホーム / マップ / 案内の3タブ。検索はホーム内インライン検索とマップ検索に統合） |
 
 現行 iOS アプリは `apps/nexus-ios/` の SwiftUI プロジェクトです。旧Expo / React Native アプリ `apps/mobile-ios/` は2026-09-29に削除しました。

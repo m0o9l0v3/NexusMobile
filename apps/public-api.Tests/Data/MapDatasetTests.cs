@@ -5,6 +5,7 @@ using AdminApi.Migrations;
 using AdminApi.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -34,8 +35,20 @@ public sealed class MapDatasetTests
         Checksum = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Payload))).ToLowerInvariant()
     };
 
+    // 移行とスナップショットは PostgreSQL の型で書かれているため、SQLite では常に型の差がある（EF 8 でも同じ）。
+    // EF 9 からは Migrate がこの差を例外にするので、このテストだけ外す。本番の PostgreSQL で差が無いことは
+    // PostgreSqlModel_HasNoPendingChanges で確かめる。
     private static AdminDbContext Context(SqliteConnection connection) => new(
-        new DbContextOptionsBuilder<AdminDbContext>().UseSqlite(connection).Options);
+        new DbContextOptionsBuilder<AdminDbContext>().UseSqlite(connection)
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning)).Options);
+
+    [Fact]
+    public void PostgreSqlModel_HasNoPendingChanges()
+    {
+        // DB には接続しない。モデルを変えて移行とスナップショットを直し忘れると失敗する。
+        using var db = new AdminDbContext(new DbContextOptionsBuilder<AdminDbContext>().UseNpgsql("Host=localhost;Database=unused").Options);
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
 
     [Theory]
     [InlineData(MapDatasetStatus.Draft, false, Payload)]
