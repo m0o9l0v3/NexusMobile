@@ -41,7 +41,7 @@ branch-policy-check:
 
 api-check:
   stage: verify
-  image: mcr.microsoft.com/dotnet/sdk:8.0
+  image: mcr.microsoft.com/dotnet/sdk:10.0
   script:
     - dotnet restore Nexus.sln
     - dotnet build Nexus.sln --no-restore

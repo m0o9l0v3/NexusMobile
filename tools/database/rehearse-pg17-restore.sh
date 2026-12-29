@@ -21,7 +21,7 @@ umask 077
 PG17_IMAGE=${PG17_IMAGE:-postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24}
 INFRA_REF=${INFRA_REF:-origin/main}
 COMPOSE=${COMPOSE:-docker-compose}
-SDK_IMAGE=${SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:8.0}
+SDK_IMAGE=${SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}
 export DOCKER_CONTEXT
 
 endpoint=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')
@@ -79,7 +79,7 @@ chmod 755 "$OUT/secrets"
 for f in compose.pg17-restore.yml scripts/preflight-rehearsal.py scripts/backup-pg17-source.sh sql/pg17-baseline/01-roles.sql; do
     git -C "$INFRA_DIR" show "$INFRA_REF:$f" > "$OUT/infra/$(basename "$f")"
 done
-# tools/database (.NET 8, same SDK image as the public-api build), published once with network access.
+# tools/database (.NET 10, same SDK image as the public-api build), published once with network access.
 # It writes the migration SQL here and runs audit-verify later on the internal networks.
 rsync -a --exclude bin --exclude obj "$ROOT/apps/nexus-data" "$ROOT/apps/public-api" "$OUT/tool/apps/"
 rsync -a --exclude bin --exclude obj "$ROOT/tools/database" "$OUT/tool/tools/"

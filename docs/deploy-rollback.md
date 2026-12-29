@@ -54,6 +54,7 @@ git diff --stat <deployed> <new> -- apps/nexus-data/Migrations deploy/database/g
 - 出力が空 → **イメージだけの変更**（4.1節）。移行の一覧が同じなので、前の digest へいつでも戻せる
 - 出力がある → **移行を含む変更**（4.2節）
 - `apps/admin-api/Migrations` から `apps/nexus-data/Migrations` への移動（#181）は名前の変更だけで、移行 SQL の SHA-256（`7cf58c30…`）は変わっていない。`git diff --stat -M` で 0 行の変更として出る
+- .NET 10 への移行（#285）も移行の一覧は同じで、**イメージだけの変更**に当たる。移行 SQL の SHA-256 は、履歴に書く EF の版が変わるため `51171581…` になった。本番の DB に流し直す必要は無い（[検証記録](verification/dotnet10-2026-12-29/README.md)）
 
 ## 4. デプロイの手順（本番・要承認）
 

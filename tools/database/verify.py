@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Disposable local PostgreSQL, API, permission and encrypted PITR exercise.
 
-Requires Docker/Compose, Python 3, and .NET 8. No cloud credentials are used.
+Requires Docker/Compose, Python 3, and .NET 10. No cloud credentials are used.
 On failure only this run's containers are stopped; artifacts/volumes are preserved.
 """
 import json
@@ -79,7 +79,7 @@ def connections(service):
 
 
 def tool(*args):
-    return run([DOTNET, ROOT / "tools/database/bin/Debug/net8.0/Nexus.Database.dll", *args])
+    return run([DOTNET, ROOT / "tools/database/bin/Debug/net10.0/Nexus.Database.dll", *args])
 
 
 def stop_apis():
@@ -102,7 +102,7 @@ def api_startup():
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         path = ROOT / f"apps/{app}-api"
-        dll = path / f"bin/Debug/net8.0/{app.title()}Api.dll"
+        dll = path / f"bin/Debug/net10.0/{app.title()}Api.dll"
         api_env = env | {"ASPNETCORE_ENVIRONMENT": "Production", "ASPNETCORE_URLS": f"http://127.0.0.1:{port}",
                          "DatabaseProvider": "postgresql", "AuditLog__HashKeyFile": str(run_dir / "audit_key"),
                          "ConnectionStrings__PublicApiReadOnlyFile": str(run_dir / "public_connection")}
@@ -168,11 +168,11 @@ try:
     (run_dir / "verify_audit_key").write_text("x" * 64)
     (run_dir / "verify_audit_key").chmod(0o600)
     audit_env = {"NEXUS_AUDIT_CONNECTION_FILE": str(run_dir / "admin_connection"), "NEXUS_AUDIT_HASH_KEY_FILE": str(run_dir / "verify_audit_key")}
-    run([DOTNET, ROOT / "tools/database/bin/Debug/net8.0/Nexus.Database.dll", "audit-verify"], extra_env=audit_env)
+    run([DOTNET, ROOT / "tools/database/bin/Debug/net10.0/Nexus.Database.dll", "audit-verify"], extra_env=audit_env)
     sql("SET ROLE nexus_owner; UPDATE visit_logs SET session_id = 'tampered' WHERE id = (SELECT id FROM visit_logs ORDER BY created_at LIMIT 1);", migrator=True)
-    run([DOTNET, ROOT / "tools/database/bin/Debug/net8.0/Nexus.Database.dll", "audit-verify"], extra_env=audit_env, expected_failure=True)
+    run([DOTNET, ROOT / "tools/database/bin/Debug/net10.0/Nexus.Database.dll", "audit-verify"], extra_env=audit_env, expected_failure=True)
     sql("SET ROLE nexus_owner; UPDATE visit_logs SET session_id = 'verification' WHERE session_id = 'tampered';", migrator=True)
-    run([DOTNET, ROOT / "tools/database/bin/Debug/net8.0/Nexus.Database.dll", "audit-verify"], extra_env=audit_env)
+    run([DOTNET, ROOT / "tools/database/bin/Debug/net10.0/Nexus.Database.dll", "audit-verify"], extra_env=audit_env)
     step("audit-verify accepts the intact chain and detects a tampered row (read-only session)")
     before = sql("SELECT count(*) FROM map_datasets; SELECT count(*) FROM spots; SELECT count(*) FROM events;")
     api_startup()

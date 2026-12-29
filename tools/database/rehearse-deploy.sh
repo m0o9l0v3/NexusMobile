@@ -26,7 +26,7 @@ umask 077
 : "${PREV_IMAGE:?Set PREV_IMAGE to the previous public-api image}"
 PG17_IMAGE=${PG17_IMAGE:-postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24}
 INFRA_REF=${INFRA_REF:-origin/main}
-SDK_IMAGE=${SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:8.0}
+SDK_IMAGE=${SDK_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0}
 export DOCKER_CONTEXT
 
 endpoint=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}')

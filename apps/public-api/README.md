@@ -1,6 +1,6 @@
 # Public API
 
-Nexus participant-facing API (`apps/public-api`) is implemented as ASP.NET Core 8 Web API.
+Nexus participant-facing API (`apps/public-api`) is implemented as ASP.NET Core 10 Web API.
 
 ## Data access design
 
@@ -18,7 +18,7 @@ a database-enforced constraint.
 
 ```bash
 dotnet tool install --global Swashbuckle.AspNetCore.Cli
-swagger tofile --yaml ./apps/public-api/bin/Debug/net8.0/PublicApi.dll v1 > ./openapi/public.yaml
+swagger tofile --yaml ./apps/public-api/bin/Debug/net10.0/PublicApi.dll v1 > ./openapi/public.yaml
 ```
 
 
