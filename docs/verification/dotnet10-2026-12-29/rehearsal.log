@@ -1,0 +1,21 @@
+08:14:55 inputs: nexus-mobile c3bfb9e63386fc1746f4522db3e56d961597a52d;nexus-infra origin/main 8ea05ef52f96946f77bdf465b68cc200cf1d5b5d;pg17_image postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24;new_image nexus-api:net10 sha256:33ccc3441678152f8468321f5e5d3b796522b3ef59406143e6809e75de026c9c;prev_image nexus-api:net8 sha256:ba2a2cacb72179c588de760a50d76b8df9d0fe720b3a7b1ebd042a6c7b208b6b;51171581bab40c12101b4814519ed070770a451852fac93c74702dd1d63a3a18  migrate.sql;0ec65dce204f27fd01db974cc9508f2e36594cfe1708b0c84af0aca80fd4d65b  infra/01-roles.sql;456bbf9836b5fede04fa0d914beaca743456ee84452c63db13479667c8e9c134  deploy/database/grant-runtime.sql;
+Unhandled exception. System.InvalidOperationException: Database migration history differs from this application. Apply the reviewed deployment SQL first.
+08:15:00 PASS: D1 new image before the migration exits at startup (history='')
+08:15:32 PASS: D2 migration SQL + grants (0s), then new image: healthy, /health 200, /api/spots/public 200, log stored (history=20260905120000_AddMapDatasets,20260919120000_AddInitialPostgreSqlSchema)
+08:15:33 PASS: D3 migration SQL re-run is a no-op (history unchanged)
+08:16:37 PASS: D4 rollback to the previous image and forward again on the same history: both healthy, each stored its log (visit_logs=3)
+08:16:38 D5 running process still serves /api/spots/public after the newer migration (readiness runs only at startup)
+Unhandled exception. System.InvalidOperationException: Database migration history differs from this application. Apply the reviewed deployment SQL first.
+Unhandled exception. System.InvalidOperationException: Database migration history differs from this application. Apply the reviewed deployment SQL first.
+08:16:45 PASS: D5 after a newer migration neither the current nor the previous image can (re)start: image rollback alone is impossible
+ pg_advisory_lock 
+------------------
+ 
+(1 row)
+
+ERROR:  Unknown migration history detected. Stop and review.
+CONTEXT:  PL/pgSQL function inline_code_block line 7 at RAISE
+08:16:45 PASS: D6 the current migration SQL refuses a database with an unknown (newer) migration
+08:17:20 PASS: D7 with the DB stopped /health=200 but /api/spots/public=500; after the DB returned the same process served 200 again
+08:17:20 RESULT: all deploy/rollback checks passed
+08:17:21 cleanup done (exit 0)
