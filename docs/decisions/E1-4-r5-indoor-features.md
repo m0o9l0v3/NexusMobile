@@ -1,7 +1,7 @@
 # E1-4 改訂5: 屋内の階・区画・開口・階段の遷移
 
 - 改訂対象: [E1-4 GeoJSON スキーマ](E1-4-geojson-schema.md)、[E1-2 階層 ID](E1-2-hierarchical-ids.md)（新しい種別の ID）、[E1-7 部屋の canonical ID](E1-7-room-canonical-ids.md)（§6 の8件の例外）
-- 状態: **起案**（2026-12-30）。§9 の判断事項のうち R5-1 は決定済み。残りをオーナーが承認した時点で「採用」にする。E1-4 本文・JSON Schema・ツールは、まだ変えていない
+- 状態: **採用**（2026-12-30、オーナーが PR #301 のマージにより承認。R5-1 はマージの前に個別に決定）。E1-4 本文・JSON Schema・ツールへの反映は未着手で、着手にはオーナーの明示の指示が要る（§11）
 - 起点の決定: [E5-0](E5-0-indoor-map-approach.md) D-1（既存の `Map` に階ごとに重ねる）と、2026-12-30 の改訂（昇降口と地下1階、平面から立体へ動く地図）
 - 関連: #38、#39、[#42](https://github.com/m0o9l0v3/NexusMobile/issues/42)、[E1-5](E1-5-coordinate-reference-system.md)、[E2-5](E2-5-participant-data-delivery-v2.md)、[E4-2](E4-2-routing-engine.md)
 - 参考: OGC 20-094 IMDF の [Level](https://docs.ogc.org/cs/20-094/Level/index.html)・[Unit](https://docs.ogc.org/cs/20-094/Unit/index.html)・[Opening](https://docs.ogc.org/cs/20-094/Opening/index.html)
@@ -238,11 +238,11 @@ JSON Schema は、必須項目・型・列挙値・ID の字句・geometry の�
 
 屋内の形は、E1-5 のアンカーで WGS 84 に変換した階だけに入れる。`mb_1f` は今、変換を持たない階として扱われているため、形を入れるときに変換も登録する。
 
-## 9. 判断事項
+## 9. 判断事項（すべて 2026-12-30 決定）
 
-| # | 論点 | 推奨・決定 |
+| # | 論点 | 決定 |
 | --- | --- | --- |
-| R5-1 | 地下1階の部屋8件の ID | **決定済み（2026-12-30）**：`mb_1f_*` のまま使い、所属する階を `mb_b1f` にする（§6） |
+| R5-1 | 地下1階の部屋8件の ID | `mb_1f_*` のまま使い、所属する階を `mb_b1f` にする（§6） |
 | R5-2 | 版 | 2.2.0。メジャー版は上げない（§3） |
 | R5-3 | 中間の高さの表し方 | `floor_id` は番号のまま、`relative_height_m` で表す（§4） |
 | R5-4 | 階段の表し方 | `walking_path` を広げず、`indoor_transition` を新設する（§5.4） |
