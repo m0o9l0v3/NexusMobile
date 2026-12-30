@@ -14,8 +14,9 @@
 
 - 共通の枠（ヘッダー・スマホのメニュー・フッター）：`src/components/Layout.tsx`
 - 手で書くお知らせ・開発状況：`content/`（書き方は [`content/README.md`](content/README.md)）
-- アプリの画面画像：`public/app-shots/hero-light.png`（ライトの1枚だけ。マップが本番データになってから撮り、承認後に置く。無い間はトップに画像を出さない）
-- App Store バッジ：`public/app-store-badge/ja-black.svg`・`ja-white.svg`（Apple 公式、加工しない）。`src/pages/top.tsx` の `appStoreUrl` を入れるまでは表示せず、「App Store で近日公開」と出す
+- アプリの画面画像：`public/app-shots/`（`map`・`spot`・`route`・`guidance` の4枚の WebP。承認した画面を Apple 公式の枠にはめ込んで書き出す。今の画像は App Store 掲載の画面で、時刻は 14:00 ごろの表示）。切り替えの画面は `src/components/ScreenTour.tsx`
+- App Store バッジ：`public/app-store-badge/ja-black.svg`・`ja-white.svg`（Apple 公式、加工しない）。リンク先は `src/pages/top.tsx` の `appStoreUrl`
+- 次回の開催日：`src/pages/top.tsx` の `nextOpenCampus`。日程が決まったら手で書き換える。`endsAt` を過ぎると表示しない
 
 ## 開発
 
