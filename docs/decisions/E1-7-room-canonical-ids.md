@@ -7,6 +7,7 @@
 - 機械可読の対応表: [`E1-7-room-canonical-ids.csv`](E1-7-room-canonical-ids.csv)（74行）。昇格元 CSV のバイト列をそのまま複製した。SHA-256 `fa7fb8ce6806b92103adc99b287792709496473916d4d1538941f3cbceba989b`
 - 前提の決定: E1-1（建物14棟）、E1-2（フロア・ノード・入口の階層 ID）、E1-3（canonical ID 契約と alias）、D-21（教室は `cl`、廊下は `cr`。利用者判断）、ID 台帳 `Naming_Rules` R-001・R-012
 - 関連: [E1-4 改訂1](E1-4-r1-destination-features.md)（`room` Feature）、[E2-5](E2-5-participant-data-delivery-v2.md)（ID 予約表 §5.5、O-3a）
+- 追記: 2026-12-30、`mb_1f_*` の8件は実際には地下1階にあると分かった。ID は変えず、所属する階を `mb_b1f` とする（オーナー決定、[E1-4 改訂5](E1-4-r5-indoor-features.md) §6）。§2 の「自分の `floor_id` を接頭辞に持つ」は、この8件だけ例外とする。CSV の `floor_id` 列は昇格元とのバイト一致を保つため書き換えず、この追記で上書きする
 
 ## 1. 昇格の方針
 
