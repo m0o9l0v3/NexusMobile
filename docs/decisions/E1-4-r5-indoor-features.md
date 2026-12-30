@@ -1,7 +1,7 @@
 # E1-4 改訂5: 屋内の階・区画・開口・階段の遷移
 
 - 改訂対象: [E1-4 GeoJSON スキーマ](E1-4-geojson-schema.md)、[E1-2 階層 ID](E1-2-hierarchical-ids.md)（新しい種別の ID）、[E1-7 部屋の canonical ID](E1-7-room-canonical-ids.md)（§6 の8件の例外）
-- 状態: **採用**（2026-12-30、オーナーが PR #301 のマージにより承認。R5-1 はマージの前に個別に決定）。E1-4 本文・JSON Schema・ツールへの反映は未着手で、着手にはオーナーの明示の指示が要る（§11）
+- 状態: **採用**（2026-12-30、オーナーが PR #301 のマージにより承認。R5-1 はマージの前に個別に決定）。E1-4 本文・E1-2・JSON Schema と、NexusStudio の公開前チェックへ反映した（2026-12-30 オーナー指示）。ツール・iOS は未着手で、着手にはオーナーの明示の指示が要る（§11）
 - 起点の決定: [E5-0](E5-0-indoor-map-approach.md) D-1（既存の `Map` に階ごとに重ねる）と、2026-12-30 の改訂（昇降口と地下1階、平面から立体へ動く地図）
 - 関連: #38、#39、[#42](https://github.com/m0o9l0v3/NexusMobile/issues/42)、[E1-5](E1-5-coordinate-reference-system.md)、[E2-5](E2-5-participant-data-delivery-v2.md)、[E4-2](E4-2-routing-engine.md)
 - 参考: OGC 20-094 IMDF の [Level](https://docs.ogc.org/cs/20-094/Level/index.html)・[Unit](https://docs.ogc.org/cs/20-094/Unit/index.html)・[Opening](https://docs.ogc.org/cs/20-094/Opening/index.html)
@@ -256,12 +256,12 @@ JSON Schema は、必須項目・型・列挙値・ID の字句・geometry の�
 
 ## 11. 採用後の後続作業
 
-どれも未着手で、着手にはオーナーの明示の指示が要る。
+「済み」以外は未着手で、着手にはオーナーの明示の指示が要る。
 
-- **NexusMobile の文書**：E1-4 本文と E1-2 の ID 表への反映。E1-4「スコープ外」と E1-7 §5-1 は、階段・連絡路を「改訂2で定める」としたままなので、階段は本書、連絡路は後続の改訂に直す
-- **JSON Schema と例**：2.2.0 の追加。NexusStudio のコピーと `PinnedSchemaHashTests` の hash の更新
-- **`tools/map-dataset`**：屋内の野帳の取り込み、4種別の出力、2.2.0 の検証
-- **NexusStudio**：`MapDatasetValidator` の §8 対応（遷移は `floor_id` を持たないため、共通の所属検査の変更を含む）。`id_reservations` の種別の CHECK 制約への4種別の追加（DB の移行が要る）
+- **NexusMobile の文書**（済み）：E1-4 本文と E1-2 の ID 表への反映。E1-4「スコープ外」と E1-7 §5-1 の、階段・連絡路を「改訂2で定める」とした記述の修正
+- **JSON Schema と例**（済み）：2.2.0 の追加。NexusStudio のコピーと `PinnedSchemaHashTests` の hash の更新
+- **`tools/map-dataset`**：屋内の野帳の取り込み、4種別の出力、2.2.0 の検証（今の `validate` は §6 の8件を ID の不一致として拒否し、4種別の参照を調べない）
+- **NexusStudio**（済み。本番への反映は別）：`MapDatasetValidator` の §8 対応（遷移は `floor_id` を持たないため、共通の所属検査の変更を含む）。`id_reservations` の種別の CHECK 制約への4種別の追加（DB の移行が要る）
 - **地下1階の部屋8件**：NexusStudio の `deploy/reference/spots.json` は、女子トイレなどの階を「1階」としている。公開の前に「地下1階」に直す。ID と、E1-7・Studio の対応表の CSV は変えない
 - **iOS**：4種別の読み取り、階の重ね描き、経路エンジンの遷移の取り込み。`RoutingEdge.Kind.transition` の枠はすでにある（E4-2）
 

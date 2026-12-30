@@ -47,7 +47,7 @@ test('v2: 正常例はスキーマに適合する', () => {
 
 test('v2: room・landmark の access_node_id と building の access_node_id は任意', () => {
   const dataset = example();
-  delete feature(dataset, 'mb_1f_cl_001').properties.access_node_id;
+  delete feature(dataset, 'mb_1f_cl_002').properties.access_node_id;
   delete feature(dataset, 'campus_lm_001').properties.access_node_id;
   feature(dataset, 'mb').properties.access_node_id = 'mb_1f_n_005';
   assert.equal(validate(dataset), true, JSON.stringify(validate.errors));
@@ -58,7 +58,7 @@ rejects('schema_version 1.0.0 の payload', (dataset) => {
 });
 
 rejects('room の name', (dataset) => {
-  feature(dataset, 'mb_1f_cl_001').properties.name = '電気装備教室';
+  feature(dataset, 'mb_1f_cl_002').properties.name = '電気装備教室';
 });
 
 rejects('landmark の name', (dataset) => {
@@ -66,7 +66,7 @@ rejects('landmark の name', (dataset) => {
 });
 
 rejects('Point 以外の room', (dataset) => {
-  feature(dataset, 'mb_1f_cl_001').geometry = feature(dataset, 'mb').geometry;
+  feature(dataset, 'mb_1f_cl_002').geometry = feature(dataset, 'mb').geometry;
 });
 
 rejects('Point 以外の landmark', (dataset) => {
@@ -74,23 +74,23 @@ rejects('Point 以外の landmark', (dataset) => {
 });
 
 rejects('閉じた集合にない room_type', (dataset) => {
-  feature(dataset, 'mb_1f_cl_001').properties.room_type = 'lab';
+  feature(dataset, 'mb_1f_cl_002').properties.room_type = 'lab';
 });
 
 rejects('旧形式の部屋 ID（E1-7 の移行前）', (dataset) => {
-  feature(dataset, 'mb_1f_cl_001').id = 'mb_f1_eec_1';
+  feature(dataset, 'mb_1f_cl_002').id = 'mb_f1_eec_1';
 });
 
 rejects('連番が3桁でない部屋 ID', (dataset) => {
-  feature(dataset, 'mb_1f_cl_001').id = 'mb_1f_cl_1';
+  feature(dataset, 'mb_1f_cl_002').id = 'mb_1f_cl_1';
 });
 
 rejects('building_id のない room', (dataset) => {
-  delete feature(dataset, 'mb_1f_cl_001').properties.building_id;
+  delete feature(dataset, 'mb_1f_cl_002').properties.building_id;
 });
 
 rejects('room の access_node_id に屋外ノード', (dataset) => {
-  feature(dataset, 'mb_1f_cl_001').properties.access_node_id = 'campus_n_030';
+  feature(dataset, 'mb_1f_cl_002').properties.access_node_id = 'campus_n_030';
 });
 
 rejects('表示名から作ったランドマーク ID', (dataset) => {
