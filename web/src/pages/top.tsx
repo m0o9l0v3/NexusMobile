@@ -2,12 +2,18 @@
  * トップ＝アプリの告知（#131）。QR の `?code=` もここに着地するが、値は使わず同じ案内を出す。
  * スマホは専用の配置（画面が先・App Store ボタンを下に固定）、PC は2カラム（2026-11-14 利用者決定）。
  */
-import { useState } from 'react';
 import { Label, Layout } from '../components/Layout';
+import { ScreenTour } from '../components/ScreenTour';
 import { mount } from './mount';
 
-// App Store の URL は公開後に差し替える。無い間はバッジを出さず「App Store で近日公開」とだけ書く（2026-11-15 利用者決定）
-const appStoreUrl = undefined as string | undefined;
+const appStoreUrl = 'https://apps.apple.com/jp/app/id6835314645';
+
+// 次回の開催日。アプリで公開している日程を手で書き写す（2026-12-30 利用者決定）。2日目の終了を過ぎたら出さない。
+const nextOpenCampus = {
+  dates: '2027年3月27日（土）・28日（日）',
+  hours: '10:30〜15:00',
+  endsAt: '2027-03-28T15:00:00+09:00',
+};
 
 const sections = [
   { n: '01', title: '開発状況', body: '機能ごとの進み具合', href: '/development/' },
@@ -15,18 +21,8 @@ const sections = [
   { n: '03', title: '技術説明', body: 'Nexus を支える設計と技術', href: '/tech/' },
 ];
 
-/**
- * App Store へのリンク。Apple 公式のバッジ（日本語版）を加工せずに使う。ライトは黒、ダークは白。
- * バッジは App Store のページへのリンクとしてだけ使うルールなので、URL が無い間は文字だけにする。
- */
+/** App Store へのリンク。Apple 公式のバッジ（日本語版）を加工せずに使う。ライトは黒、ダークは白。 */
 function AppStoreLink({ bar = false }: { bar?: boolean }) {
-  if (!appStoreUrl) {
-    return (
-      <span className={`font-mono text-xs tracking-[0.08em] text-sub ${bar ? 'block py-3 text-center' : ''}`}>
-        App Store で近日公開
-      </span>
-    );
-  }
   return (
     <a href={appStoreUrl} className={bar ? 'flex justify-center' : 'inline-block'}>
       <picture>
@@ -38,29 +34,14 @@ function AppStoreLink({ bar = false }: { bar?: boolean }) {
 }
 
 function Top() {
-  // 承認済みの画面画像（web/public/app-shots/）がまだ無い間は、画像の枠ごと出さない
-  const [shotMissing, setShotMissing] = useState(false);
   return (
     <Layout current="top" mobileBottomBar={<AppStoreLink bar />}>
       <section className="flex flex-col pb-10 md:grid md:grid-cols-12 md:gap-6 md:pt-12">
-        {/* 画面：スマホでは最初に大きく見せ、下側を背景色に溶かす。PC では右カラム */}
-        {!shotMissing && (
-          <div className="relative order-first h-[440px] overflow-hidden md:order-last md:col-span-5 md:h-[600px] md:overflow-visible">
-            <div className="flex h-full justify-center pt-7 md:items-center md:pt-0">
-              {/* 承認済みの画面を公式の枠（iPhone 17 Pro・ディープブルー）にはめ込んだ画像。画面はライトの1枚だけ（2026-11-15 利用者決定） */}
-              <img
-                src="/app-shots/hero-light.png"
-                alt="Nexus のマップ画面"
-                onError={() => setShotMissing(true)}
-                className="w-[230px] drop-shadow-[0_20px_30px_rgba(14,14,14,0.18)] md:h-[560px] md:w-auto"
-              />
-            </div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-bg md:hidden" />
-          </div>
-        )}
-        <div className={`relative px-5 md:col-span-7 md:mt-0 md:px-0 ${shotMissing ? 'pt-10' : '-mt-5'}`}>
+        {/* 画面紹介：スマホでは最初に見せる。PC では右カラム */}
+        <ScreenTour className="order-first md:order-last md:col-span-5" />
+        <div className="px-5 pt-6 md:col-span-7 md:px-0 md:pt-0">
           <Label>NEXUS / OPEN CAMPUS GUIDE / iOS</Label>
-          <h1 className="mt-3 mb-4 text-[44px] font-black leading-[1.05] tracking-[-0.03em] md:mt-6 md:mb-8 md:text-[84px]">
+          <h1 className="mt-3 mb-4 text-[44px] font-black leading-[1.05] tracking-[-0.03em] md:mt-6 md:mb-8 md:text-[60px] lg:text-[84px]">
             迷わない
             <br />
             <span className="text-accent">オープン</span>
@@ -71,6 +52,15 @@ function Top() {
             建物の場所、今日のイベント、学校生活の案内を iPhone で。通信が途切れても地図は描けます。
             <span className="hidden md:inline">その仕組みも、このサイトで公開しています。</span>
           </p>
+          {Date.now() < Date.parse(nextOpenCampus.endsAt) && (
+            <div className="mt-6 max-w-[460px] border-t border-rule pt-3">
+              <Label>次回のオープンキャンパス</Label>
+              <p className="mt-2 text-[15px] font-bold leading-[1.7] tabular-nums md:text-lg">
+                <span className="inline-block">{nextOpenCampus.dates}</span>{' '}
+                <span className="inline-block">{nextOpenCampus.hours}</span>
+              </p>
+            </div>
+          )}
           <div className="mt-8 hidden flex-wrap items-center gap-5 md:flex">
             <AppStoreLink />
             <a href="/tech/" className="text-sm hover:underline">

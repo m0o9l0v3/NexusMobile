@@ -178,4 +178,4 @@ This app is an official open-campus guide provided with permission from the scho
 4. **リリース判定・審査提出・公開後更新**
    - [ ] 正式地図・イベント公開後のスクリーンショットを撮影し、App Store Connect のメタデータを確定する。
    - [ ] [#82](https://github.com/m0o9l0v3/NexusMobile/issues/82) に v1.0 リリース判定を記録し、App Store Connect から審査へ提出する。
-   - [ ] App Store 公開後、[`web/src/pages/top.tsx`](../web/src/pages/top.tsx) の `appStoreUrl` と `web/public/app-shots/hero-light.png` を差し替えて公開サイトを更新する。
+   - [x] App Store 公開後、[`web/src/pages/top.tsx`](../web/src/pages/top.tsx) の `appStoreUrl` と `web/public/app-shots/` を差し替えて公開サイトを更新する。
