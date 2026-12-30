@@ -8,13 +8,13 @@
 - 改訂: [改訂1 目的地Featureの追加](E1-4-r1-destination-features.md)（2026-10-21 採用、`schema_version` 2.0.0）を本文へ反映した。判断の経緯と却下した選択肢は改訂1を参照する。map-dataset CLI（`tools/map-dataset`、E1-6）も 2.0.0 を既定とする
 - 改訂: [改訂2 構内の地面](E1-4-r2-campus-ground.md)（`schema_version` 2.1.0）は一度本文へ反映したが、[改訂3](E1-4-r3-apple-map-alignment.md) の採用（2026-11-12）で取り下げ、本文・JSON Schema・CLI から戻した。**2.1.0 は欠番**で、次に minor を上げるときは 2.2.0 にする
 - 改訂: [改訂3](E1-4-r3-apple-map-alignment.md)（Apple の地図に合わせる）と [改訂4](E1-4-r4-independent-geometry.md)（2026-11-16 起案、2026-11-18 PR #211 で採用。建物の形は独立した資料だけから作る）は、形を何から描くかの判断で、本文・JSON Schema は変えない
-- 改訂: [改訂5 屋内の階・区画・開口・階段の遷移](E1-4-r5-indoor-features.md)（2026-12-30 PR #301 で採用、`schema_version` 2.2.0）は、本文・JSON Schema にはまだ反映していない。反映するまで、本文と JSON Schema は 2.0.0 の内容を示す
+- 改訂: [改訂5 屋内の階・区画・開口・階段の遷移](E1-4-r5-indoor-features.md)（2026-12-30 PR #301 で採用、`schema_version` 2.2.0）を本文と JSON Schema へ反映した。4種別と `relative_height_m` の詳しい規則は改訂5 を正とする。map-dataset CLI（`tools/map-dataset`）は、まだ 2.0.0 の出力と検証だけに対応する
 
 ## 採用方針
 
 MapDataset の地理データ payload は、[RFC 7946](https://www.rfc-editor.org/rfc/rfc7946) に従う単一の `FeatureCollection` とする。Nexus 固有の構造は、GeoJSON の型名を拡張せず、Feature の `properties.feature_type` と FeatureCollection の外部メンバー `nexus` で表す。
 
-機械可読な正本は [`docs/schemas/map-dataset-geojson-v2.schema.json`](../schemas/map-dataset-geojson-v2.schema.json) とし、JSON Schema Draft 2020-12 で記述する。具体例は [`docs/schemas/examples/map-dataset-geojson-v2.example.json`](../schemas/examples/map-dataset-geojson-v2.example.json) に置く。1.0.0 の [`map-dataset-geojson-v1.schema.json`](../schemas/map-dataset-geojson-v1.schema.json) と例は記録として残し、reader は 2.x だけを受け付ける（改訂1 §3）。
+機械可読な正本は [`docs/schemas/map-dataset-geojson-v2.schema.json`](../schemas/map-dataset-geojson-v2.schema.json) とし、JSON Schema Draft 2020-12 で記述する。具体例は [`docs/schemas/examples/map-dataset-geojson-v2.example.json`](../schemas/examples/map-dataset-geojson-v2.example.json) と、屋内の種別を含む [`map-dataset-geojson-v2.2.example.json`](../schemas/examples/map-dataset-geojson-v2.2.example.json) に置く（座標と寸法は架空）。1.0.0 の [`map-dataset-geojson-v1.schema.json`](../schemas/map-dataset-geojson-v1.schema.json) と例は記録として残し、reader は 2.x だけを受け付ける（改訂1 §3）。
 
 ```text
 MapDataset.payload
@@ -28,7 +28,11 @@ MapDataset.payload
       ├─ indoor_node       / Point
       ├─ outdoor_node      / Point
       ├─ room              / Point（改訂1）
-      └─ landmark          / Point（改訂1）
+      ├─ landmark          / Point（改訂1）
+      ├─ floor_outline     / Polygon（改訂5、2.2.0）
+      ├─ indoor_area       / Polygon（改訂5、2.2.0）
+      ├─ opening           / LineString（改訂5、2.2.0）
+      └─ indoor_transition / LineString（改訂5、2.2.0）
 ```
 
 Issue 本文の4対象に加え、E1-2 で正式入口の `outside_node_id` の参照先として確定済みの屋外ノードを `outdoor_node` として含める。これにより、published payload 内の参照先を別ファイルへ逃がさず、E2-2 validator が未定義 ID を検出できる。
@@ -38,12 +42,12 @@ Issue 本文の4対象に加え、E1-2 で正式入口の `outside_node_id` の�
 | メンバー | 必須 | 規則 |
 |---|---|---|
 | `type` | 必須 | 常に `FeatureCollection` |
-| `nexus.schema_version` | 必須 | 本契約では `2.0.0`。MapDataset のデータ版とは別の、payload 契約の版 |
+| `nexus.schema_version` | 必須 | `2.0.0` か `2.2.0`。改訂5 の種別か `relative_height_m` を使うときだけ `2.2.0` と書く。MapDataset のデータ版とは別の、payload 契約の版 |
 | `nexus.floors` | 必須 | フロアの非空間レジストリ。空配列は許可する |
 | `features` | 必須 | 本文書で許可した Feature の配列。空配列は draft では許可する |
 | `bbox` | 任意 | RFC 7946 の2次元 `[west, south, east, north]`。4要素固定 |
 
-`nexus.floors` の各要素は `id`、`building_id` を必須とし、表示用の `name` を任意とする。フロア自体を `geometry: null` の Feature にはしない。フロアは地物ではなく、屋内ノードと正式入口が参照する論理階層だからである。
+`nexus.floors` の各要素は `id`、`building_id` を必須とし、表示用の `name` と、床面の高さ `relative_height_m`（m、2.2.0。改訂5 §4.2）を任意とする。フロア自体を `geometry: null` の Feature にはしない。フロアは地物ではなく、屋内ノードと正式入口が参照する論理階層だからである。
 
 MapDataset エンティティ側の `version`、`status`、`checksum`、`publishedAt` は E2-1 の管理メタデータであり、GeoJSON payload に重複して保持しない。`nexus.schema_version` はデータ改訂番号ではなく、読み取り側が payload の互換性を判定するための値である。
 
@@ -113,7 +117,7 @@ geometry は出入口の閾値位置を示す `Point` とする。入口 Feature
 
 - `scope=campus` の両端は `outdoor_node` とし、`building_id` / `floor_id` を持たない。
 - `scope=indoor` の両端は同じ `floor_id` の `indoor_node` とし、`building_id` / `floor_id` を必須とする。
-- 階をまたぐ接続やエレベーター乗車は `walking_path` に混在させず、E5 の屋内遷移契約で扱う。
+- 階をまたぐ接続は `walking_path` に混在させない。階段は `indoor_transition`（改訂5 §5.4）で表し、エレベーターと建物間の連絡路は後の改訂で定める。
 - `distance_m` と `estimated_seconds` は経路探索の重みと表示の入力であり、クライアントごとに geometry から再計算しない。
 
 ### 屋内ノード
@@ -149,7 +153,7 @@ geometry は出入口の閾値位置を示す `Point` とする。入口 Feature
 | `geometry.type` | 必須 | `Point`。部屋の代表点 |
 | `properties.feature_type` | 必須 | `room` |
 | `properties.building_id` | 必須 | 登録済み建物。`id` の建物部分と一致 |
-| `properties.floor_id` | 必須 | `building_id` 配下の登録済みフロア。`id` の `{floor_id}` 部分と一致 |
+| `properties.floor_id` | 必須 | `building_id` 配下の登録済みフロア。`id` の `{floor_id}` 部分と一致。地下1階の8件だけは例外で `mb_b1f`（改訂5 §6） |
 | `properties.room_type` | 必須 | `cl`（教室）/ `cr`（廊下）/ `wc`（トイレ）/ `rm`（その他の室）。`id` の `{room_type}` 部分と一致 |
 | `properties.access_node_id` | 任意 | 到達ノード。同じ `floor_id` の `indoor_node` で、`node_kind` が `destination` |
 
@@ -168,6 +172,17 @@ geometry は出入口の閾値位置を示す `Point` とする。入口 Feature
 | `properties.access_node_id` | 任意 | 到達ノード。`outdoor_node` で、`node_kind` が `destination` |
 
 `landmark` は `building_id` / `floor_id` を持たない。屋内の目印は `room` または将来の別種別で扱う。
+
+### 屋内の形と階段（改訂5、2.2.0）
+
+| 種別 | `id` | geometry | 表すもの |
+|---|---|---|---|
+| `floor_outline` | `{floor_id}_ol_{seq:03}` | Polygon | 階の外形。1つの階に1件 |
+| `indoor_area` | `{floor_id}_sp_{seq:03}` | Polygon | 部屋・廊下・階段などの区画。`room_id` で `room` を参照できる |
+| `opening` | `{floor_id}_op_{seq:03}` | LineString（2点） | 扉・開口。表示用で、経路計算には使わない |
+| `indoor_transition` | `{building_id}_tr_{seq:03}` | LineString | 階段の中心線。低い階のノードから高い階のノードへ並べ、経路の辺になる |
+
+プロパティと規則は [改訂5](E1-4-r5-indoor-features.md) §5 を正とする。
 
 ### 到達ノードの欠落
 
@@ -194,8 +209,9 @@ JSON Schema は次を検証する。
 - 座標配列が2次元であること、`bbox` が4要素であること、longitude / latitude の数値範囲
 - 屋内・屋外経路で許されるプロパティとノード ID 形式
 - 未定義プロパティ
+- 改訂5 の種別と `relative_height_m` が `2.2.0` の payload にだけあること
 
-JSON Schema 単体では、配列をまたぐ参照整合や幾何学的妥当性を完全には表現できない。E2-2 validator は追加で次を検証する。
+JSON Schema 単体では、配列をまたぐ参照整合や幾何学的妥当性を完全には表現できない。E2-2 validator（現在は NexusStudio の `MapDatasetValidator`）は追加で次と、改訂5 §8 の屋内の検査を行う。
 
 1. Feature `id` と floor `id` の全体一意性、および E1-3 の alias 予約名前空間との衝突。
 2. `building_id`、`floor_id`、ノード参照の存在と親子整合。
@@ -269,7 +285,7 @@ draft 保存では空の `floors` / `features` を許可するが、publish vali
 - Excel / QGIS の入力列と変換スクリプト
 - JSON Schema validator、参照整合 validator、publish 処理の実装
 - MapDataset DB エンティティ、API DTO、OpenAPI、iOS 型の実装
-- 階段・エレベーターによる階層間遷移と、建物間の連絡路のデータ契約（#42 で設計し、改訂2で定める）
-- 駐車場、道路等の追加 Feature 種別（部屋とランドマークは改訂1で追加した）
+- エレベーターによる階層間遷移と、建物間の連絡路のデータ契約（#42 で設計し、後の改訂で定める。階段は改訂5 で定めた）
+- 駐車場、道路等の追加 Feature 種別（部屋とランドマークは改訂1、屋内の形は改訂5で追加した）
 
 これらは後続 Issue で扱うが、GeoJSON envelope、Feature 識別、基本プロパティ、geometry 型、参照の向き、schema version の扱いについて追加の前提確認は不要とする。

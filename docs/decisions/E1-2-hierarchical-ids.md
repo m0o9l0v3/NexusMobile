@@ -19,6 +19,10 @@ E1-1 で確定した14棟の `canonical_id` を階層の起点とし、次の ID
 | 正式入口 | `{building_id}_ent_{seq:03}` | `mb_ent_001` | 建物ごと |
 | ランドマーク | `campus_lm_{seq:03}` | `campus_lm_001` | キャンパス全体（[E1-4 改訂1](E1-4-r1-destination-features.md) R-4） |
 | 部屋 | `{floor_id}_{room_type}_{seq:03}` | `mb_2f_cl_001` | フロア・`room_type` ごと（[E1-7](E1-7-room-canonical-ids.md)） |
+| 階の外形 | `{floor_id}_ol_{seq:03}` | `mb_2f_ol_001` | フロアごと（[E1-4 改訂5](E1-4-r5-indoor-features.md)） |
+| 屋内の区画 | `{floor_id}_sp_{seq:03}` | `mb_2f_sp_001` | フロアごと（同上） |
+| 扉・開口 | `{floor_id}_op_{seq:03}` | `mb_2f_op_001` | フロアごと（同上） |
+| 階段の遷移 | `{building_id}_tr_{seq:03}` | `mb_tr_001` | 建物ごと（同上） |
 
 ID はすべて ASCII 小文字の lower_snake_case とする。`seq` は `001` から始め、`000` は使用しない。
 
